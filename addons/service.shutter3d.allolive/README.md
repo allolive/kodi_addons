@@ -16,14 +16,15 @@ shows the eyes alternately on a 2D display with game VRR:
 ## Needs
 
 - The [CoreELEC yacer-patched build](https://github.com/allolive/CoreELEC/tree/yacer)
-  with `18-coreelec-frame_sequential_3d`. Kodi does the
-  display side itself: on a TV with game VRR and no HDMI 3D it adds the 3D mode
-  **Active 3D for VRR displays** for Blu-ray MVC, side-by-side and top-and-bottom films. It keeps the
-  output at the TV's fastest 1080p (120 Hz, or 144, 165, 240 Hz where it lists
-  one) with game mode, slows it with VRR to the film rate,
-  and alternates the video's eyes per refresh, with the menus drawn once over
-  both. `/sys/class/video/fa_sync` reports each eye, with the vsync's time
-  stamped in the video interrupt.
+  with `18-coreelec-frame_sequential_3d`. The box does the
+  display side itself: on a TV with game VRR and no HDMI 3D, with *3D on a VRR
+  display* on, Kodi offers its own **Hardware based** 3D mode for Blu-ray MVC,
+  side-by-side and top-and-bottom films. The HDMI driver keeps the output at
+  the TV's fastest 1080p (120 Hz, or 144, 165, 240 Hz where it lists one) with
+  game mode, slows it with VRR to a multiple of the film rate, and alternates
+  the eyes per refresh, with the menus drawn in both. `/sys/class/video/fa_sync`
+  reports each eye, with the vsync's time stamped in the video interrupt, and
+  `/sys/class/amhdmitx/amhdmitx0/fs3d_state` the rates and the base mode in use.
 - For Bluetooth glasses: a Raspberry Pi Zero W, v1.1, and a micro-USB data
   cable from the box to the Pi's inner port (labelled USB, not PWR). Nothing
   to install on the Pi.
@@ -31,9 +32,9 @@ shows the eyes alternately on a 2D display with game VRR:
   firmware, and an emitter with a VESA stereo input. The firmware's
   [guide](https://github.com/allolive/promicro-vesa-stereo-firmware/blob/main/docs/GUIDE.md)
   covers the parts, the wiring, flashing, and setting it up with this add-on.
-- Active 3D for VRR displays as the 3D mode: pick it when Kodi asks at the start of a 3D film, or
+- *3D on a VRR display* on (Settings → System → Yacer → Video), and Hardware
+  based as the 3D mode: pick it when Kodi asks at the start of a 3D film, or
   make it the preferred mode (Settings → System → Display → Stereoscopic 3D).
-  The yacer build also carries the 3D glasses delay this add-on applies.
 
 ## How it works
 
@@ -74,8 +75,8 @@ the screen shows parts of both eyes; only in the gap does it show one.
   start of each eye's frame, then the eye's lens opens until the next frame.
   No crosstalk, but darker than the whole frame (about 2.4 ms open in
   10.4 ms at 95.9 Hz on a 120 Hz base, 4.7 ms on a 165 Hz one). The redraw
-  time is the time the box takes to send a picture, from the timing of the
-  HDMI mode in use (the kernel's vinfo), rounded up to 100 µs (8000 µs at
+  time is the time the box takes to send a picture, from the base mode the
+  driver's 3D runs on (its `fs3d_state`), rounded up to 100 µs (8000 µs at
   1080p 120 Hz, 5700 µs at 165 Hz), plus the **Redraw time adjustment**:
   0 (the default) opens the lens as early as the picture allows, more if a
   faint copy of the other eye remains, less for a brighter picture. The
@@ -100,7 +101,7 @@ moves every eye switch, the window with it.
 - **Test glasses / Stop glasses test:** alternates the glasses without a
   film, at the rate a film of 23.976, 24, 25, 29.97 or 30 fps plays at
   (asked each time). A 3D film takes over from it.
-- **Tune with test pattern:** plays the add-on's 3D pattern in Active 3D at the
+- **Tune with test pattern:** plays the add-on's 3D pattern in 3D at the
   film rate you pick, with the lens settings and the delay over it (below).
 
 ## Tuning the delay
@@ -110,13 +111,15 @@ one and type the new value in microseconds (negative moves the switch
 earlier). A 3D film playing at that rate takes it at once. It works the same
 with the Pi and with a VESA board.
 
-The eye switch delay is Kodi's own **3D glasses delay**. While 3D plays, the
+The eye switch delay is the add-on's **3D glasses delay**. While 3D plays, the
 allolive skin's video stream dialog has a *3D delay* button showing it, which
-opens the same slider as the audio offset. It is also
-in the player's video settings, next to the stereoscopic mode and *Invert
-stereoscopic 3D mode*, and under System → Display → Stereoscopic 3D. It is a setting for the TV and the glasses, not for a film.
-Each step reaches the board within a quarter of a second, and Kodi saves it
-when the dialog closes.
+opens a slider like the audio offset's; the player's video settings have the
+same button. It is a setting for the TV and the glasses, not for a film. Each
+step reaches the board at once, and is kept for the film rate playing. Out
+of 3D the slider moves the delay in use, where a rate not tuned yet starts.
+The first time it runs, the add-on takes the delay Kodi kept when Kodi had
+this setting (`videoscreen.fs3ddelay` in `guisettings.xml`) as the delay in
+use; delays it already keeps for a rate stay.
 
 It goes from -21000 to 21000 µs in steps of 100 µs, just over an eye pair
 (two frames) each way at 95.9 Hz (a frame lasts 10427 µs). A whole frame
@@ -158,6 +161,25 @@ lists the remembered delays.
 The light rig in the firmware repository (`tools/lightrig`) measures the
 display's drawing time and the lenses against the picture, for setting the
 delay by numbers rather than by eye.
+
+## The 3D depth of a film
+
+While 3D plays, the allolive skin's video stream dialog has a *3D depth*
+button, and the player's video settings the same button; the player's
+subtitle settings have a *3D subtitle depth* button. Each opens a slider from
+20 px further to 20 px closer, applied at once, also while paused:
+
+- **3D depth** moves the whole picture closer or further. The add-on gives it
+  to the driver (`/sys/module/aml_media/parameters/fa_depth`), which narrows
+  the picture so none of it leaves the screen.
+- **3D subtitle depth** moves the subtitles Kodi draws, on top of the depth
+  they have from the disc or from Kodi's own setting.
+
+Both are kept for the film when it stops (in the add-on's `films.json`, under
+the film's library path or its file), and are 0 for a film without them. The
+first time it runs, the add-on takes the depths Kodi kept when Kodi had these
+sliders (Kodi's `films.json` and `stereodepth.json`); it never writes Kodi's
+files.
 
 ## Pause at the start of 3D
 

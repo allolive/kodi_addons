@@ -105,10 +105,10 @@ index b80cb64..19099bc 100644
      return out
  
 diff --git a/xml/VideoOSD.xml b/xml/VideoOSD.xml
-index 567eef3..6e1a6a4 100644
+index a27c93d..7d4d830 100644
 --- a/xml/VideoOSD.xml
 +++ b/xml/VideoOSD.xml
-@@ -392,10 +392,10 @@
+@@ -350,10 +350,10 @@
  						<textcolor>dialog_fg_90</textcolor>
  					</control>
  
@@ -121,7 +121,7 @@ index 567eef3..6e1a6a4 100644
  						<font>font_tiny</font>
  						<textcolor>dialog_fg_90</textcolor>
  					</control>
-@@ -404,38 +404,27 @@
+@@ -362,38 +362,27 @@
  						<top>103</top>
  						<width>250</width>
  						<height>12</height>
@@ -165,7 +165,7 @@ index 567eef3..6e1a6a4 100644
  						<font>font_tiny</font>
  						<textcolor>dialog_fg_90</textcolor>
  					</control>
-@@ -459,7 +448,7 @@
+@@ -417,7 +406,7 @@
  					<control type="label">
  						<left>440</left>
  						<top>55</top>

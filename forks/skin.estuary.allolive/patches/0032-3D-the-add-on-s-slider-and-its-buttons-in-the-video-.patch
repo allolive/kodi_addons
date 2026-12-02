@@ -1,0 +1,223 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: allolive <160342668+allolive@users.noreply.github.com>
+Date: Mon, 23 Nov 2026 11:59:25 -0500
+Subject: [PATCH 32/32] 3D: the add-on's slider, and its buttons in the video
+ and subtitle settings
+
+The 3D glasses delay and the subtitles' 3D depth were rows in Kodi's
+player video and subtitle settings; with Kodi's 3D settings stock they
+are kept by service.shutter3d.allolive. A skin cannot add a row to a Kodi
+settings list, so the two dialogs get a button each in their button
+column, at the same moments the rows showed:
+
+- 3D delay in the video settings while 3D plays frame-sequentially
+  (Hardware based, with the add-on's .active property);
+- 3D subtitle depth in the subtitle settings while a video plays in any 3D
+  mode, as the row did, with the add-on running.
+
+Both open the add-on's slider (RunScript(service.shutter3d.allolive,
+slider,...)), drawn by the new script-shutter3d-slider.xml as
+DialogSlider.xml, the audio offset's popup, with its ids. The settings
+dialog, the select dialogs, the video OSD and the seek bar make way for
+it as they do for Kodi's slider popup.
+---
+ xml/DialogSeekBar.xml           |   2 +-
+ xml/DialogSelect.xml            |   2 +-
+ xml/DialogSettings.xml          |  16 ++++-
+ xml/VideoOSD.xml                |   2 +-
+ xml/script-shutter3d-slider.xml | 106 ++++++++++++++++++++++++++++++++
+ 5 files changed, 123 insertions(+), 5 deletions(-)
+ create mode 100644 xml/script-shutter3d-slider.xml
+
+diff --git a/xml/DialogSeekBar.xml b/xml/DialogSeekBar.xml
+index bca5780..1c13e55 100644
+--- a/xml/DialogSeekBar.xml
++++ b/xml/DialogSeekBar.xml
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="UTF-8"?>
+ <window>
+ 	<visible>Window.IsActive(fullscreenvideo) | Window.IsActive(visualisation)</visible>
+-	<visible>![Window.IsActive(sliderdialog) | Window.IsActive(pvrosdchannels) | Window.IsActive(pvrchannelguide) | Window.IsActive(pvrguideinfo) | Window.IsActive(1110)]</visible>
++	<visible>![Window.IsActive(sliderdialog) | Window.IsActive(script-shutter3d-slider.xml) | Window.IsActive(pvrosdchannels) | Window.IsActive(pvrchannelguide) | Window.IsActive(pvrguideinfo) | Window.IsActive(1110)]</visible>
+ 	<visible>Player.Seeking | Player.HasPerformedSeek(3) | [Player.Paused + !Player.Caching] | Player.Forwarding | Player.Rewinding | Player.ShowInfo | Window.IsActive(fullscreeninfo) | Player.ShowTime | Window.IsActive(videoosd) | Window.IsActive(musicosd) | Window.IsActive(playerprocessinfo) | !String.IsEmpty(Player.SeekNumeric) | !String.IsEmpty(PVR.ChannelNumberInput)</visible>
+ 	<include>Animation_BottomSlide</include>
+ 	<depth>DepthOSD</depth>
+diff --git a/xml/DialogSelect.xml b/xml/DialogSelect.xml
+index f02251f..b0b3ec0 100644
+--- a/xml/DialogSelect.xml
++++ b/xml/DialogSelect.xml
+@@ -5,7 +5,7 @@
+ 	<depth>DepthOSD</depth>
+ 	<controls>
+ 		<control type="group">
+-			<animation effect="fade" start="100" end="0" time="200" condition="Window.IsVisible(SliderDialog)">Conditional</animation>
++			<animation effect="fade" start="100" end="0" time="200" condition="Window.IsVisible(SliderDialog) | Window.IsVisible(script-shutter3d-slider.xml)">Conditional</animation>
+ 			<include condition="![Window.IsActive(dialogselectvideo) | Window.IsActive(dialogselectaudio) | Window.IsActive(dialogselectsubtitle) | Window.IsActive(gamesaves) | Window.IsActive(gamestretchmode) | Window.IsActive(gamevideofilter) | Window.IsActive(gamevideorotation) | Window.IsActive(ingamesaves)]">DefaultDialogSelectLayout</include>
+ 			<include condition="Window.IsActive(dialogselectvideo)">VideoDialogSelectVideoLayout</include>
+ 			<include condition="Window.IsActive(dialogselectaudio)">VideoDialogSelectAudioLayout</include>
+diff --git a/xml/DialogSettings.xml b/xml/DialogSettings.xml
+index 8ecaaa2..3241e9e 100644
+--- a/xml/DialogSettings.xml
++++ b/xml/DialogSettings.xml
+@@ -8,7 +8,7 @@
+ 			<centerleft>50%</centerleft>
+ 			<width>1520</width>
+ 			<include>Animation_DialogPopupVisible</include>
+-			<visible>!Window.IsVisible(sliderdialog)</visible>
++			<visible>!Window.IsVisible(sliderdialog) + !Window.IsVisible(script-shutter3d-slider.xml)</visible>
+ 			<include content="DialogBackgroundCommons">
+ 				<param name="width" value="1520" />
+ 				<param name="height" value="870" />
+@@ -68,7 +68,7 @@
+ 				<top>92</top>
+ 				<orientation>vertical</orientation>
+ 				<width>300</width>
+-				<height>280</height>
++				<height>460</height>
+ 				<itemgap>-10</itemgap>
+ 				<onleft>5</onleft>
+ 				<onright>5</onright>
+@@ -84,6 +84,18 @@
+ 					<param name="id" value="30" />
+ 					<param name="label" value="" />
+ 				</include>
++				<include content="DefaultDialogButton">
++					<param name="id" value="70101" />
++					<param name="label" value="3D delay $INFO[Window(Home).Property(service.shutter3d.allolive.delay)]" />
++					<param name="onclick" value="RunScript(service.shutter3d.allolive,slider,delay)" />
++					<param name="visible" value="Window.IsActive(osdvideosettings) + String.IsEqual(System.StereoscopicMode,8) + String.IsEqual(Window(Home).Property(service.shutter3d.allolive.active),true)" />
++				</include>
++				<include content="DefaultDialogButton">
++					<param name="id" value="70102" />
++					<param name="label" value="3D subtitle depth $INFO[Window(Home).Property(service.shutter3d.allolive.subtitledepth)]" />
++					<param name="onclick" value="RunScript(service.shutter3d.allolive,slider,subtitledepth)" />
++					<param name="visible" value="Window.IsActive(osdsubtitlesettings) + Player.HasVideo + !String.IsEqual(System.StereoscopicMode,0) + !String.IsEqual(System.StereoscopicMode,9) + !String.IsEmpty(Window(Home).Property(service.shutter3d.allolive.subtitledepth))" />
++				</include>
+ 			</control>
+ 			<control type="scrollbar" id="60">
+ 				<left>1189</left>
+diff --git a/xml/VideoOSD.xml b/xml/VideoOSD.xml
+index f4ee9e5..a27c93d 100644
+--- a/xml/VideoOSD.xml
++++ b/xml/VideoOSD.xml
+@@ -727,7 +727,7 @@
+ 			<include>Animation_BottomSlide</include>
+ 			<bottom>0</bottom>
+ 			<height>180</height>
+-			<visible>![Window.IsVisible(SliderDialog) | Window.IsVisible(1110) | Window.IsVisible(osdaudiosettings) | Window.IsVisible(osdvideosettings) | Window.IsVisible(VideoBookmarks) | Window.IsVisible(osdcmssettings) | Window.IsVisible(PVROSDChannels) | Window.IsVisible(pvrchannelguide)]</visible>
++			<visible>![Window.IsVisible(SliderDialog) | Window.IsVisible(script-shutter3d-slider.xml) | Window.IsVisible(1110) | Window.IsVisible(osdaudiosettings) | Window.IsVisible(osdvideosettings) | Window.IsVisible(VideoBookmarks) | Window.IsVisible(osdcmssettings) | Window.IsVisible(PVROSDChannels) | Window.IsVisible(pvrchannelguide)]</visible>
+ 			<animation effect="fade" time="200">VisibleChange</animation>
+ 			<control type="label">
+ 				<animation effect="slide" end="0,-20" time="150" condition="VideoPlayer.Content(LiveTV)">conditional</animation>
+diff --git a/xml/script-shutter3d-slider.xml b/xml/script-shutter3d-slider.xml
+new file mode 100644
+index 0000000..d03a3ec
+--- /dev/null
++++ b/xml/script-shutter3d-slider.xml
+@@ -0,0 +1,106 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<!-- The 3D add-on's slider (service.shutter3d.allolive: 3D delay, 3D depth, 3D subtitle
++     depth), drawn as DialogSlider.xml, the popup of the audio offset, with its ids:
++     10 heading, 11 slider, 12 value, 13 and 14 the mouse's arrows. -->
++<window>
++	<defaultcontrol>11</defaultcontrol>
++	<include>Animation_DialogPopupOpenClose</include>
++	<depth>DepthOSD+</depth>
++	<controls>
++		<control type="group">
++			<top>20</top>
++			<centerleft>50%</centerleft>
++			<width>840</width>
++			<control type="image">
++				<left>-20</left>
++				<top>-30</top>
++				<width>840</width>
++				<height>155</height>
++				<texture>dialogs/dialog-bg-nobo.png</texture>
++				<bordertexture border="21" infill="false">overlays/shadow.png</bordertexture>
++				<bordersize>20</bordersize>
++			</control>
++			<control type="label" id="10">
++				<description>Dialog header</description>
++				<left>40</left>
++				<top>10</top>
++				<width>550</width>
++				<height>20</height>
++				<aligny>center</aligny>
++				<font>font14</font>
++				<textcolor>button_focus</textcolor>
++			</control>
++			<control type="label" id="12">
++				<description>Slider Value</description>
++				<left>0</left>
++				<top>10</top>
++				<width>760</width>
++				<height>20</height>
++				<align>right</align>
++				<aligny>center</aligny>
++				<font>font14</font>
++			</control>
++			<control type="slider" id="11">
++				<description>Slider</description>
++				<left>40</left>
++				<top>65</top>
++				<width>720</width>
++				<height>28</height>
++				<onup>11</onup>
++				<ondown>11</ondown>
++				<onleft>11</onleft>
++				<onright>11</onright>
++			</control>
++			<control type="group">
++				<visible>!System.GetBool(input.enablemouse)</visible>
++				<control type="image">
++					<left>0</left>
++					<top>65</top>
++					<width>28</width>
++					<height>28</height>
++					<texture flipx="true" colordiffuse="button_focus">overlays/arrowright.png</texture>
++					<animation effect="zoom" start="0,100" end="100,100" delay="500" center="auto" time="200">WindowOpen</animation>
++					<animation effect="zoom" start="100,100" end="0,100" center="auto" time="200">WindowClose</animation>
++				</control>
++				<control type="image">
++					<left>770</left>
++					<top>65</top>
++					<width>28</width>
++					<height>28</height>
++					<texture colordiffuse="button_focus">overlays/arrowright.png</texture>
++					<animation effect="zoom" start="0,100" end="100,100" delay="500" center="auto" time="200">WindowOpen</animation>
++					<animation effect="zoom" start="100,100" end="0,100" center="auto" time="200">WindowClose</animation>
++				</control>
++			</control>
++			<control type="group">
++				<visible>System.GetBool(input.enablemouse)</visible>
++				<control type="button" id="13">
++					<left>0</left>
++					<top>65</top>
++					<width>28</width>
++					<height>28</height>
++					<onclick>SetFocus(11)</onclick>
++					<onclick>Left</onclick>
++					<onclick>SetFocus(13)</onclick>
++					<texturefocus flipx="true" colordiffuse="button_focus">overlays/arrowright.png</texturefocus>
++					<texturenofocus flipx="true">overlays/arrowright.png</texturenofocus>
++					<animation effect="zoom" start="0,100" end="100,100" delay="500" center="auto" time="200">WindowOpen</animation>
++					<animation effect="zoom" start="100,100" end="0,100" center="auto" time="200">WindowClose</animation>
++				</control>
++				<control type="button" id="14">
++					<left>770</left>
++					<top>65</top>
++					<width>28</width>
++					<height>28</height>
++					<onclick>SetFocus(11)</onclick>
++					<onclick>Right</onclick>
++					<onclick>SetFocus(14)</onclick>
++					<texturefocus colordiffuse="button_focus">overlays/arrowright.png</texturefocus>
++					<texturenofocus>overlays/arrowright.png</texturenofocus>
++					<animation effect="zoom" start="0,100" end="100,100" delay="500" center="auto" time="200">WindowOpen</animation>
++					<animation effect="zoom" start="100,100" end="0,100" center="auto" time="200">WindowClose</animation>
++				</control>
++			</control>
++		</control>
++	</controls>
++</window>

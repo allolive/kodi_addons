@@ -1,5 +1,6 @@
-"""The service's delay per frame rate, with Kodi's modules stubbed."""
+"""The service's delay per frame rate and depths per film, with Kodi's modules stubbed."""
 import importlib
+import json
 import sys
 import types
 
@@ -22,31 +23,53 @@ class Addon:
 
 
 class Kodi:
-    """What the service sees of Kodi: the delay setting and the film rate."""
+    """What the service sees of Kodi: the film rate, the playing item, its settings."""
 
     def __init__(self, tmp_path):
-        self.delay = 0
         self.fps = "0"
-        self.fail_sets = False
-        self.path = str(tmp_path / "delays.json")
+        self.file = None                          # the playing video item
+        self.settings = {"subtitles.stereoscopicdepthoffset": 0}
+        self.dir = tmp_path
+        self.paths = {}
 
     def rpc(self, method, **params):
-        if method == "Settings.GetSettingValue":
-            return {"value": self.delay}
         if method == "Settings.SetSettingValue":
-            if self.fail_sets:
+            if params["setting"] not in self.settings:
                 return None
-            self.delay = params["value"]
+            self.settings[params["setting"]] = params["value"]
             return True
+        if method == "Player.GetActivePlayers":
+            return [{"type": "video", "playerid": 1}] if self.file else []
+        if method == "Player.GetProperties":
+            return {"speed": 1}
+        if method == "Player.GetItem":
+            return {"item": {"file": self.file}}
         raise AssertionError(method)
 
+    def path(self, path):
+        """special:// paths in this test's directory."""
+        return self.paths.get(path) or str(self.dir / path.replace("special://", "").replace("/", "_"))
 
-def service(monkeypatch, tmp_path):
+
+class Window:
+    props = {}
+
+    def __init__(self, id):
+        pass
+
+    def setProperty(self, name, value):
+        self.props[name] = value
+
+    def clearProperty(self, name):
+        self.props.pop(name, None)
+
+
+def service(monkeypatch, tmp_path, guisettings=None, kodi_films=None, start=True):
     stubs = {
         "xbmc": types.SimpleNamespace(LOGINFO=1, LOGWARNING=2, log=lambda *a: None,
                                       Monitor=object, getInfoLabel=None),
         "xbmcaddon": types.SimpleNamespace(Addon=Addon),
-        "xbmcgui": types.SimpleNamespace(Window=None),
+        "xbmcgui": types.SimpleNamespace(Window=Window),
         "xbmcvfs": types.SimpleNamespace(translatePath=None),
     }
     for name, module in stubs.items():
@@ -57,24 +80,44 @@ def service(monkeypatch, tmp_path):
         monkeypatch.delattr(shutter3d, name, raising=False)
     kodi = importlib.import_module("shutter3d.kodi")
     k = Kodi(tmp_path)
+    if guisettings is not None:
+        (tmp_path / "guisettings.xml").write_text(guisettings)
+        k.paths[kodi.GUISETTINGS] = str(tmp_path / "guisettings.xml")
+    for name, data in (kodi_films or {}).items():
+        (tmp_path / name).write_text(json.dumps(data))
+        k.paths["special://profile/" + name] = str(tmp_path / name)
+    k.fa_depth = tmp_path / "fa_depth"
     monkeypatch.setattr(kodi, "rpc", k.rpc)
+    monkeypatch.setattr(kodi, "FA_DEPTH", str(k.fa_depth))
     monkeypatch.setattr(kodi.xbmc, "getInfoLabel", lambda label: k.fps)
-    monkeypatch.setattr(kodi.xbmcvfs, "translatePath", lambda path: k.path)
+    monkeypatch.setattr(kodi.xbmcvfs, "translatePath", k.path)
+    monkeypatch.setattr(kodi.core, "read_sysfs", lambda path: None)
+    Window.props = {}
+    if not start:
+        return kodi, None, k
     s = kodi.Service.__new__(kodi.Service)
     s.settings = kodi.Settings()
-    s.link = types.SimpleNamespace(in_3d=False, set_delay=lambda value: None)
-    s.delay, s.delay_misses = None, 0
+    s.link = types.SimpleNamespace(in_3d=False, set_delay=lambda value: None, state=lambda: {})
+    s.delay = None
     s.item_rate = s.rate_seen = s.rate = None
     s.armed, s.hold_cancel = False, None
     s.adjust_from_manual = s.auto_seen = None
-    s.delays = kodi.load_delays()
+    s.published = s.labels = s.fs3d = None
+    s.delays, s.in_use = kodi.load_delays()
+    if s.in_use is None:
+        s.in_use = kodi.kodi_delay()
+        kodi.save_delays(s.delays, s.in_use)
+    s.films = kodi.films.Store(k.path(kodi.FILMS_FILE), [k.path(p) for p in kodi.KODI_FILMS])
+    s.film = None
+    s.depth = s.subtitle_depth = 0
+    s.written = {}
     return kodi, s, k
 
 
 def tick(s, times=1):
     for _ in range(times):
         s._follow_rate()
-        s._follow_delay()
+        s._apply_delay()
 
 
 def film(s, k, fps):
@@ -82,6 +125,16 @@ def film(s, k, fps):
     s._player_event("Player.OnPlay")
     k.fps, s.link.in_3d = fps, True
     tick(s, 2)
+
+
+def stop(s):
+    s._player_event("Player.OnStop")
+    s.link.in_3d = False
+    tick(s)
+
+
+def slide(s, what, value):
+    s.onNotification("service.shutter3d.allolive", "Other.set_%s_%d" % (what, value), "")
 
 
 def test_film_rate(monkeypatch, tmp_path):
@@ -96,58 +149,176 @@ def test_film_rate(monkeypatch, tmp_path):
 
 def test_each_rate_keeps_its_delay(monkeypatch, tmp_path):
     kodi, s, k = service(monkeypatch, tmp_path)
-    k.delay = 1300
+    applied = []
+    s.link.set_delay = applied.append
+    slide(s, "delay", 1300)                         # out of 3D: the delay in use
     film(s, k, "23.976")
     assert s.delays == {"23.976": 1300}           # first time at a rate: the delay in use
-    k.delay = 1500                                 # moved on the slider
-    tick(s)
-    assert s.delays == {"23.976": 1500}
-    s._player_event("Player.OnStop")
-    s.link.in_3d = False
-    tick(s)
-    k.delay = 0                                    # set in System settings, out of 3D
-    tick(s)
-    assert s.delays == {"23.976": 1500}
+    slide(s, "delay", 1500)                         # moved on the slider
+    assert s.delays == {"23.976": 1500} and applied[-1] == 1500
+    stop(s)
+    slide(s, "delay", 0)                            # out of 3D
+    assert s.delays == {"23.976": 1500} and s.in_use == 0
     film(s, k, "25")
-    k.delay = 900
-    tick(s)
+    slide(s, "delay", 900)
     assert s.delays == {"23.976": 1500, "25": 900}
-    s._player_event("Player.OnStop")
-    s.link.in_3d = False
-    tick(s)
+    stop(s)
     film(s, k, "23.976")                           # back to a 23.976 film
-    assert k.delay == 1500 and s.delay == 1500
-    assert kodi.load_delays() == {"23.976": 1500, "25": 900}
+    assert s.in_use == 1500 and s.delay == 1500
+    assert kodi.load_delays() == ({"23.976": 1500, "25": 900}, 1500)
 
 
 def test_the_rate_settles_once_per_film(monkeypatch, tmp_path):
     kodi, s, k = service(monkeypatch, tmp_path)
-    s.delays = {"23.976": 1500, "25": 900}
-    k.delay, k.fps, s.link.in_3d = 0, "0", True    # Kodi has no rate yet
+    s.delays, s.in_use = {"23.976": 1500, "25": 900}, 0
+    k.fps, s.link.in_3d = "0", True                # Kodi has no rate yet
     s._player_event("Player.OnPlay")
     tick(s, 3)
-    assert s.rate is None and k.delay == 0 and s.delays == {"23.976": 1500, "25": 900}
+    assert s.rate is None and s.in_use == 0 and s.delays == {"23.976": 1500, "25": 900}
     k.fps = "25"
     tick(s)                                        # once is not settled
-    assert k.delay == 0
+    assert s.in_use == 0
     tick(s)
-    assert k.delay == 900
+    assert s.in_use == 900
     k.fps = "24.5"                                 # a measured rate later in the film
-    k.delay = 1000
+    slide(s, "delay", 1000)
     tick(s, 3)
     assert s.delays == {"23.976": 1500, "25": 1000}
 
 
-def test_a_refused_delay_is_dropped(monkeypatch, tmp_path):
-    kodi, s, k = service(monkeypatch, tmp_path)
-    s.delays = {"25": 9000}
-    k.delay, k.fail_sets = 1300, True
-    film(s, k, "25")
-    assert s.delays == {"25": 1300} and k.delay == 1300
-    k.delay = 1400
-    tick(s)
-    assert s.delays == {"25": 1400}
+def test_the_delay_kodi_kept_is_taken_once(monkeypatch, tmp_path):
+    gui = ('<settings version="2">\n    <setting id="videoscreen.fs3ddelay">-1300</setting>\n'
+           '    <setting id="videoscreen.fs3ddelayx">9</setting>\n</settings>\n')
+    kodi, s, k = service(monkeypatch, tmp_path, guisettings=gui)
+    assert s.in_use == -1300
+    assert kodi.load_delays() == ({}, -1300)
+    slide(s, "delay", 200)
+    kodi, s, k = service(monkeypatch, tmp_path, guisettings=gui)     # the next start
+    assert s.in_use == 200                         # its own, not Kodi's again
 
+
+def test_the_per_rate_delays_win_over_kodi(monkeypatch, tmp_path):
+    (tmp_path / "profile_addon_data_service.shutter3d.allolive_delays.json").write_text(
+        json.dumps({"25": 900}))
+    gui = '<settings><setting id="videoscreen.fs3ddelay" default="true">700</setting></settings>'
+    kodi, s, k = service(monkeypatch, tmp_path, guisettings=gui)
+    assert s.delays == {"25": 900} and s.in_use == 700
+    film(s, k, "25")
+    assert s.in_use == 900
+
+
+def test_without_kodi_delay_it_starts_at_0(monkeypatch, tmp_path):
+    kodi, s, k = service(monkeypatch, tmp_path, guisettings="<settings/>")
+    assert s.in_use == 0
+    kodi, s, k = service(monkeypatch, tmp_path)
+    assert s.in_use == 0
+
+
+def test_the_delay_kodi_dropped_is_taken_from_a_copy(monkeypatch, tmp_path):
+    gui = '<settings version="2">\n    <setting id="videoscreen.fs3ddelay">-900</setting>\n</settings>\n'
+    for copy in ("guisettings.xml.fs3d-bak", "guisettings.xml.yse-bak"):
+        d = tmp_path / copy.replace(".", "_")
+        d.mkdir()
+        (d / copy).write_text(gui)
+        kodi, s, k = service(monkeypatch, d, guisettings="<settings/>", start=False)
+        k.paths["special://profile/" + copy] = str(d / copy)
+        assert kodi.kodi_delay() == -900
+    d = tmp_path / "own"
+    d.mkdir()
+    (d / "guisettings.xml.yse-bak").write_text(gui)
+    kodi, s, k = service(monkeypatch, d, guisettings=gui.replace("-900", "400"), start=False)
+    k.paths["special://profile/guisettings.xml.yse-bak"] = str(d / "guisettings.xml.yse-bak")
+    assert kodi.kodi_delay() == 400                # Kodi's own file first
+
+
+def test_a_subtitle_depth_left_from_an_earlier_session_is_reset_at_start(monkeypatch, tmp_path):
+    kodi, s, k = service(monkeypatch, tmp_path)
+    k.settings["subtitles.stereoscopicdepthoffset"] = 7    # a crash during a film, say
+    s._apply_depths()                               # what run() does first
+    assert k.settings["subtitles.stereoscopicdepthoffset"] == 0
+
+
+def test_a_film_keeps_its_depths(monkeypatch, tmp_path):
+    kodi, s, k = service(monkeypatch, tmp_path)
+    k.file = "nfs://nas/films/a.mkv"
+    s._player_event("Player.OnPlay")
+    s._player_event("Player.OnAVStart")
+    assert s.film == k.file and (s.depth, s.subtitle_depth) == (0, 0)
+    slide(s, "depth", 4)
+    assert k.fa_depth.read_text() == "-4"          # at once, the driver's sign
+    slide(s, "subtitledepth", -3)
+    assert k.settings["subtitles.stereoscopicdepthoffset"] == -3
+    slide(s, "depth", 99)
+    assert s.depth == 20 and k.fa_depth.read_text() == "-20"
+    s._publish()
+    assert Window.props["service.shutter3d.allolive.depth"] == "20 px closer"
+    assert Window.props["service.shutter3d.allolive.subtitledepth"] == "3 px further"
+    stop(s)                                         # kept, and 0 between films
+    assert k.fa_depth.read_text() == "0" and k.settings["subtitles.stereoscopicdepthoffset"] == 0
+    assert s.films.get(k.file) == (20, -3)
+    kodi, s, k2 = service(monkeypatch, tmp_path)     # the next start
+    k2.file = "nfs://nas/films/a.mkv"
+    s._player_event("Player.OnPlay")
+    s._player_event("Player.OnAVStart")
+    assert (s.depth, s.subtitle_depth) == (20, -3) and k2.fa_depth.read_text() == "-20"
+
+
+def test_a_film_at_0_is_dropped(monkeypatch, tmp_path):
+    kodi, s, k = service(monkeypatch, tmp_path)
+    s.films.set("a", 3, 0)
+    k.file = "a"
+    s._player_event("Player.OnAVStart")
+    slide(s, "depth", 0)
+    s._player_event("Player.OnPlay")               # another item in its place: the same as a stop
+    stored = json.loads(open(k.path(kodi.FILMS_FILE)).read())
+    assert stored == {}
+
+
+def test_the_depths_wait_for_a_film(monkeypatch, tmp_path):
+    kodi, s, k = service(monkeypatch, tmp_path)
+    slide(s, "depth", 4)                            # nothing playing
+    assert s.depth == 0 and not k.fa_depth.exists()
+
+
+def test_kodi_depths_are_taken_once(monkeypatch, tmp_path):
+    kodi_films = {"films.json": {"a": {"picture": 4, "subtitles": -2, "bdregion": "B"},
+                                 "b": {"bdregion": "A"}, "c": {"picture": 0}},
+                  "stereodepth.json": {"a": 9, "d": -5, "e": {"picture": 2, "subtitles": 1},
+                                       "f": True}}
+    kodi, s, k = service(monkeypatch, tmp_path, kodi_films=kodi_films)
+    assert s.films.films == {"a": {"picture": 4, "subtitles": -2}, "d": {"picture": -5},
+                             "e": {"picture": 2, "subtitles": 1}}
+    (tmp_path / "films.json").write_text(json.dumps({"g": {"picture": 1}}))
+    kodi, s, k = service(monkeypatch, tmp_path, kodi_films=None)
+    s2 = kodi.films.Store(k.path(kodi.FILMS_FILE), [str(tmp_path / "films.json")])
+    assert "g" not in s2.films and "a" in s2.films  # its own file exists: Kodi's not read again
+    assert json.loads((tmp_path / "films.json").read_text()) == {"g": {"picture": 1}}   # never written
+
+
+def test_the_skin_labels(monkeypatch, tmp_path):
+    kodi, s, k = service(monkeypatch, tmp_path)
+    s.in_use = 1300
+    s._publish()
+    assert Window.props["service.shutter3d.allolive.delay"] == "1300 µs"
+    assert Window.props["service.shutter3d.allolive.depth"] == "0 px"
+    assert Window.props["service.shutter3d.allolive.active"] == ""
+    monkeypatch.setattr(kodi.core, "read_sysfs", lambda path: "on 23.976 95.904 1080p120hz 120 4 8000"
+                        if path == kodi.core.FS3D_STATE else None)
+    s._follow_3d()
+    s._publish()
+    assert Window.props["service.shutter3d.allolive.active"] == "true"
+    state = json.loads(Window.props["service.shutter3d.allolive.state"])
+    assert (state["delay"], state["depth"], state["subtitledepth"]) == (1300, 0, 0)
+
+
+def test_a_refused_subtitle_depth_is_not_fatal(monkeypatch, tmp_path):
+    kodi, s, k = service(monkeypatch, tmp_path)
+    del k.settings["subtitles.stereoscopicdepthoffset"]          # a Kodi without it
+    k.file = "a"
+    s._player_event("Player.OnAVStart")
+    slide(s, "subtitledepth", 2)
+    slide(s, "depth", 3)
+    assert k.fa_depth.read_text() == "-3" and s.subtitle_depth == 2
 
 
 def test_the_delay_message():
@@ -175,16 +346,15 @@ def test_a_delay_set_in_the_settings(monkeypatch, tmp_path):
     applied = []
     s.link.set_delay = applied.append
     s._publish = lambda: None                      # the screen's state: not under test
-    k.delay = 1300
+    slide(s, "delay", 1300)
+    applied.clear()
     s.onNotification("service.shutter3d.allolive", "Other.delay_25_900", "")
-    assert s.delays == {"25": 900} and kodi.load_delays() == {"25": 900}
-    assert k.delay == 1300 and applied == []       # no 3D at 25 fps: kept for later
+    assert s.delays == {"25": 900} and kodi.load_delays() == ({"25": 900}, 1300)
+    assert s.in_use == 1300 and applied == []      # no 3D at 25 fps: kept for later
     film(s, k, "23.976")
     s.onNotification("service.shutter3d.allolive", "Other.delay_23p976_-460", "")
-    assert s.delays["23.976"] == -500              # Kodi's 100 us steps
-    assert k.delay == -500                         # playing at that rate: into Kodi at once
-    s._follow_delay()
-    assert applied[-1] == -500                     # and to the emitter on the next tick
+    assert s.delays["23.976"] == -500              # 100 us steps
+    assert s.in_use == -500 and applied[-1] == -500   # playing at that rate: in use at once
 
 
 def test_the_tuning_panel_has_the_lens_settings_reread(monkeypatch, tmp_path):
@@ -238,3 +408,21 @@ def test_an_old_manual_redraw_time_becomes_the_adjustment(monkeypatch, tmp_path)
     assert s._opening() == 6500                    # the same opening as before
     s._keep_redraw_settings()
     assert written == {"lens_redraw_adjust_us": 800, "lens_redraw_manual": 0}
+
+
+def test_the_lens_window_under_the_driver_3d(monkeypatch, tmp_path):
+    """The display shows Kodi's frame-packed mode; the window comes from the base that carries it."""
+    vinfo_fp = "height: 2205\nhtotal: 2750\nvtotal: 2250\nvideo_clk: 148500\n"
+    kodi, s, k = service(monkeypatch, tmp_path)
+    written = {}
+    monkeypatch.setattr(kodi.ADDON, "setSettingInt", lambda key, value: written.__setitem__(key, value),
+                        raising=False)
+    sysfs = {kodi.core.DISPLAY_VINFO: vinfo_fp,
+             kodi.core.FS3D_STATE: "on 23.976 95.904 1080p165hz 165 4 5602"}
+    monkeypatch.setattr(kodi.core, "read_sysfs", sysfs.get)
+    st = s.settings
+    st.lens_closed, st.lens_redraw_adjust_us, st.lens_redraw_auto_us = True, 200, 8000
+    st.lens_redraw_manual, st.lens_redraw_us = False, 8000
+    assert s._opening() == 5900
+    s._keep_redraw_settings()
+    assert written == {"lens_redraw_auto_us": 5700}

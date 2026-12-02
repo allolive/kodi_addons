@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The slider the skin's 3D buttons open (default.py Slider): a heading, the
+     value and the slider. A skin can carry its own script-shutter3d-slider.xml,
+     drawn like its slider popup; this one is for the skins that do not. -->
+<window>
+  <defaultcontrol always="true">11</defaultcontrol>
+  <animation effect="fade" time="200">WindowOpen</animation>
+  <animation effect="fade" time="150">WindowClose</animation>
+  <controls>
+    <control type="group">
+      <top>20</top>
+      <centerleft>50%</centerleft>
+      <width>840</width>
+      <control type="image"><left>-20</left><top>-30</top><width>840</width><height>155</height><texture colordiffuse="E0101214" fallback="shutter3d-white.png">colors/white.png</texture></control>
+      <control type="label" id="10"><left>40</left><top>10</top><width>550</width><height>20</height><aligny>center</aligny><font>font13</font><textcolor>white</textcolor><shadowcolor>black</shadowcolor></control>
+      <control type="label" id="12"><left>0</left><top>10</top><width>760</width><height>20</height><align>right</align><aligny>center</aligny><font>font13</font><textcolor>white</textcolor><shadowcolor>black</shadowcolor></control>
+      <control type="slider" id="11">
+        <left>40</left><top>65</top><width>720</width><height>28</height>
+        <texturesliderbar colordiffuse="60FFFFFF" fallback="shutter3d-white.png">colors/white.png</texturesliderbar>
+        <textureslidernib colordiffuse="FFFFFFFF" fallback="shutter3d-white.png">colors/white.png</textureslidernib>
+        <textureslidernibfocus colordiffuse="FF12A0C7" fallback="shutter3d-white.png">colors/white.png</textureslidernibfocus>
+        <onup>11</onup><ondown>11</ondown><onleft>11</onleft><onright>11</onright>
+      </control>
+    </control>
+  </controls>
+</window>

@@ -1,0 +1,269 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: allolive <160342668+allolive@users.noreply.github.com>
+Date: Thu, 5 Nov 2026 20:19:50 -0500
+Subject: [PATCH 29/32] PPI screen: the file on the left, its output on the
+ right, five sections
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Feedback: the tracker's details ran on one scrolling line, and the
+sections should read VIDEO over AUDIO on the left (the file), SYSTEM
+top middle, DISPLAY over SPEAKERS on the right (how it comes out).
+Audio moves under Video, System up to the middle top; the audio output
+rows leave Audio for a new Speakers section under Display, where Virtual
+360° sound, the head position and the tracker's battery each have a
+line (Kodi's own output, passthrough or PCM otherwise). Audio's language
+and subtitle rows move up into the freed row.
+
+Signed-off-by: allolive <160342668+allolive@users.noreply.github.com>
+---
+ xml/VideoOSD.xml | 164 ++++++++++++++++++++++++++++++++---------------
+ 1 file changed, 111 insertions(+), 53 deletions(-)
+
+diff --git a/xml/VideoOSD.xml b/xml/VideoOSD.xml
+index 567eef3..982d9ba 100644
+--- a/xml/VideoOSD.xml
++++ b/xml/VideoOSD.xml
+@@ -165,9 +165,10 @@
+ 					</control>
+ 				</control>
+ 
+-				<!-- Group: Audio -->
++				<!-- Group: Audio (the file's), below Video -->
+ 				<control type="group">
+-					<left>680</left>
++					<left>60</left>
++					<top>300</top>
+ 					<control type="label">
+ 						<top>-10</top>
+ 						<label>&#xF8F2;</label>
+@@ -242,55 +243,13 @@
+ 
+ 					<control type="label">
+ 						<top>140</top>
+-						<label>Channels out:</label>
+-						<font>font_tiny</font>
+-						<textcolor>dialog_fg_90</textcolor>
+-					</control>
+-					<control type="label">
+-						<left>240</left>
+-						<top>140</top>
+-						<label>Passthrough</label>
+-						<font>font_tiny</font>
+-						<textcolor>dialog_fg_90</textcolor>
+-						<visible>Player.Passthrough + !String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
+-					</control>
+-					<control type="label">
+-						<left>240</left>
+-						<top>140</top>
+-						<width>320</width>
+-						<label>$INFO[Player.Process(audiochannelssink)]</label>
+-						<font>font_tiny</font>
+-						<textcolor>dialog_fg_90</textcolor>
+-						<visible>!Player.Passthrough + !String.IsEmpty(Player.Process(audiochannelssink)) + !String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
+-					</control>
+-					<control type="label">
+-						<left>240</left>
+-						<top>140</top>
+-						<label>PCM</label>
+-						<font>font_tiny</font>
+-						<textcolor>dialog_fg_90</textcolor>
+-						<visible>!Player.Passthrough + String.IsEmpty(Player.Process(audiochannelssink)) + !String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
+-					</control>
+-					<control type="label">
+-						<left>240</left>
+-						<top>140</top>
+-						<width>320</width>
+-						<label>$LOCALIZE[31642]$INFO[Window(Home).Property(service.virtualsound.allolive.head),  ·  ,]$INFO[Window(Home).Property(service.virtualsound.allolive.headbattery),  ·  $LOCALIZE[31643] ,]</label>
+-						<font>font_tiny</font>
+-						<scroll>true</scroll>
+-						<textcolor>dialog_fg_90</textcolor>
+-						<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
+-					</control>
+-
+-					<control type="label">
+-						<top>170</top>
+ 						<label>Audio language:</label>
+ 						<font>font_tiny</font>
+ 						<textcolor>dialog_fg_90</textcolor>
+ 					</control>
+ 					<control type="label">
+ 						<left>240</left>
+-						<top>170</top>
++						<top>140</top>
+ 						<width>320</width>
+ 						<label>[UPPERCASE]$INFO[VideoPlayer.AudioLanguage][/UPPERCASE]</label>
+ 						<font>font_tiny</font>
+@@ -300,7 +259,7 @@
+ 					</control>
+ 					<control type="label">
+ 						<left>240</left>
+-						<top>170</top>
++						<top>140</top>
+ 						<label>N/A</label>
+ 						<font>font_tiny</font>
+ 						<textcolor>dialog_fg_90</textcolor>
+@@ -308,14 +267,14 @@
+ 					</control>
+ 
+ 					<control type="label">
+-						<top>200</top>
++						<top>170</top>
+ 						<label>Subtitle language:</label>
+ 						<font>font_tiny</font>
+ 						<textcolor>dialog_fg_90</textcolor>
+ 					</control>
+ 					<control type="label">
+ 						<left>240</left>
+-						<top>200</top>
++						<top>170</top>
+ 						<width>320</width>
+ 						<label>[UPPERCASE]$INFO[VideoPlayer.SubtitlesLanguage][/UPPERCASE]</label>
+ 						<font>font_tiny</font>
+@@ -325,7 +284,7 @@
+ 					</control>
+ 					<control type="label">
+ 						<left>240</left>
+-						<top>200</top>
++						<top>170</top>
+ 						<label>$LOCALIZE[1223]</label>
+ 						<font>font_tiny</font>
+ 						<textcolor>dialog_fg_90</textcolor>
+@@ -333,7 +292,7 @@
+ 					</control>
+ 					<control type="label">
+ 						<left>240</left>
+-						<top>200</top>
++						<top>170</top>
+ 						<label>N/A</label>
+ 						<font>font_tiny</font>
+ 						<textcolor>dialog_fg_90</textcolor>
+@@ -342,7 +301,7 @@
+ 
+ 					<!-- padding below audio/subtitle language -->
+ 					<control type="label">
+-						<top>230</top>
++						<top>200</top>
+ 						<height>30</height>
+ 						<label></label>
+ 						<font>font_tiny</font>
+@@ -350,10 +309,9 @@
+ 				</control>
+ 
+ 				<!-- ============================ COLUMN B ============================ -->
+-				<!-- Group: System (live usage bars) -->
++				<!-- Group: System (live usage bars), middle top -->
+ 				<control type="group">
+ 					<left>680</left>
+-					<top>300</top>
+ 					<control type="label">
+ 						<top>-10</top>
+ 						<label>&#xE253;</label>
+@@ -602,6 +560,106 @@
+ 						<visible>!String.IsEmpty(Window(Home).Property(ppi.process))</visible>
+ 					</control>
+ 				</control>
++
++				<!-- Group: Speakers (what is heard), below Display -->
++				<control type="group">
++					<left>1320</left>
++					<top>300</top>
++					<control type="label">
++						<top>-10</top>
++						<label>&#xF8F2;</label>
++						<font>font_tiny_iconic</font>
++						<textcolor>dialog_fg_100</textcolor>
++					</control>
++					<control type="label">
++						<left>37</left>
++						<top>-15</top>
++						<label>[B][UPPERCASE]Speakers[/UPPERCASE][/B]</label>
++						<font>font_tiny</font>
++						<textcolor>dialog_fg_100</textcolor>
++					</control>
++
++					<control type="label">
++						<top>20</top>
++						<label>Output:</label>
++						<font>font_tiny</font>
++						<textcolor>dialog_fg_90</textcolor>
++						<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
++					</control>
++					<control type="label">
++						<left>240</left>
++						<top>20</top>
++						<width>320</width>
++						<label>$LOCALIZE[31642]</label>
++						<font>font_tiny</font>
++						<textcolor>dialog_fg_90</textcolor>
++						<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
++					</control>
++					<control type="label">
++						<top>50</top>
++						<label>Head:</label>
++						<font>font_tiny</font>
++						<textcolor>dialog_fg_90</textcolor>
++						<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true) + !String.IsEmpty(Window(Home).Property(service.virtualsound.allolive.head))</visible>
++					</control>
++					<control type="label">
++						<left>240</left>
++						<top>50</top>
++						<width>320</width>
++						<label>$INFO[Window(Home).Property(service.virtualsound.allolive.head)]</label>
++						<font>font_tiny</font>
++						<textcolor>dialog_fg_90</textcolor>
++						<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true) + !String.IsEmpty(Window(Home).Property(service.virtualsound.allolive.head))</visible>
++					</control>
++					<control type="label">
++						<top>80</top>
++						<label>$LOCALIZE[31643]:</label>
++						<font>font_tiny</font>
++						<textcolor>dialog_fg_90</textcolor>
++						<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true) + !String.IsEmpty(Window(Home).Property(service.virtualsound.allolive.headbattery))</visible>
++					</control>
++					<control type="label">
++						<left>240</left>
++						<top>80</top>
++						<width>320</width>
++						<label>$INFO[Window(Home).Property(service.virtualsound.allolive.headbattery),, %]</label>
++						<font>font_tiny</font>
++						<textcolor>dialog_fg_90</textcolor>
++						<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true) + !String.IsEmpty(Window(Home).Property(service.virtualsound.allolive.headbattery))</visible>
++					</control>
++					<control type="label">
++						<top>20</top>
++						<label>Channels out:</label>
++						<font>font_tiny</font>
++						<textcolor>dialog_fg_90</textcolor>
++						<visible>!String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
++					</control>
++					<control type="label">
++						<left>240</left>
++						<top>20</top>
++						<label>Passthrough</label>
++						<font>font_tiny</font>
++						<textcolor>dialog_fg_90</textcolor>
++						<visible>Player.Passthrough + !String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
++					</control>
++					<control type="label">
++						<left>240</left>
++						<top>20</top>
++						<width>320</width>
++						<label>$INFO[Player.Process(audiochannelssink)]</label>
++						<font>font_tiny</font>
++						<textcolor>dialog_fg_90</textcolor>
++						<visible>!Player.Passthrough + !String.IsEmpty(Player.Process(audiochannelssink)) + !String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
++					</control>
++					<control type="label">
++						<left>240</left>
++						<top>20</top>
++						<label>PCM</label>
++						<font>font_tiny</font>
++						<textcolor>dialog_fg_90</textcolor>
++						<visible>!Player.Passthrough + String.IsEmpty(Player.Process(audiochannelssink)) + !String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
++					</control>
++				</control>
+ 			</control>
+ 		</control>
+ 		<control type="group">

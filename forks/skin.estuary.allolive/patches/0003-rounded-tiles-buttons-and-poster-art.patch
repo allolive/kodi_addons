@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: allolive <160342668+allolive@users.noreply.github.com>
 Date: Tue, 29 Sep 2026 11:59:27 -0400
-Subject: [PATCH 03/26] rounded tiles, buttons and poster art
+Subject: [PATCH 03/32] rounded tiles, buttons and poster art
 
 Rounded-corner look: a lists/rounded-tile.png focus/background texture
 for the settings home panel (resized to 5 x 350px tiles), settings

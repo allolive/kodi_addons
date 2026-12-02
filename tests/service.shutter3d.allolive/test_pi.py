@@ -207,13 +207,13 @@ def test_a_3d_base_is_a_fast_mode():
 
 def test_the_lens_window():
     # closed for the redraw time, then open until the next frame
-    assert core.opening(True, 0, timing(VINFO_120)) == 8000       # as soon as the picture is sent
-    assert core.opening(True, 0, timing(VINFO_165)) == 5700       # the 165 Hz base
+    assert core.opening(True, 0, core.picture_us(timing(VINFO_120))) == 8000   # once the picture is sent
+    assert core.opening(True, 0, core.picture_us(timing(VINFO_165))) == 5700       # the 165 Hz base
     assert core.opening(True, 0) == 8000                          # 3D's own base if unknown
-    assert core.opening(True, 800, timing(VINFO_165)) == 6500     # adjusted, on any base
-    assert core.opening(True, 800, timing(VINFO_120)) == 8800
-    assert core.opening(True, -9000, timing(VINFO_165)) == 0
-    assert core.opening(False, 800, timing(VINFO_165)) == 0       # open the whole frame
+    assert core.opening(True, 800, core.picture_us(timing(VINFO_165))) == 6500     # adjusted, on any base
+    assert core.opening(True, 800, core.picture_us(timing(VINFO_120))) == 8800
+    assert core.opening(True, -9000, core.picture_us(timing(VINFO_165))) == 0
+    assert core.opening(False, 800, core.picture_us(timing(VINFO_165))) == 0       # open the whole frame
 
 
 def test_the_booter_waits_without_firmware(tmp_path, monkeypatch):
@@ -244,3 +244,63 @@ def test_a_base_picture_time_only_for_a_3d_base():
     assert core.base_picture_us(timing(VINFO_165)) == 5700
     assert core.base_picture_us(timing(VINFO_GUI)) is None
     assert core.base_picture_us(None) is None
+
+
+def test_the_usb_watch_reads_sysfs_without_a_file_buffer(tmp_path):
+    """find() runs every WATCH_S over every USB device: its reads are unbuffered (a buffered open()
+    makes a 128 KiB buffer since Python 3.14), and a device of another vendor has its product
+    left unread."""
+    import tracemalloc
+    for n in range(12):
+        d = tmp_path / ("1-%d" % n)
+        d.mkdir()
+        (d / "idVendor").write_text("8087\n")
+        (d / "idProduct").write_text("0037\n")
+    sysfs_device(tmp_path, "3-2", 0x2763, 0)
+    assert len(rpiboot.find(str(tmp_path))) == 1                 # warm
+    tracemalloc.start()
+    try:
+        for _ in range(5):
+            assert len(rpiboot.find(str(tmp_path))) == 1
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 32 * 1024, peak
+
+
+def test_the_driver_3d_state():
+    on = "on 23.976 95.904 1080p165hz 165 4 5602\n"
+    assert core.parse_fs3d_state(on) == {"film": 23.976, "refresh": 95.904, "base": "1080p165hz",
+                                         "base_hz": 165, "n": 4, "scan_us": 5602}
+    for text in ("off\n", "refused vrr\n", "", None, "on 23.976 95.904 1080p165hz 165 4 x"):
+        assert core.parse_fs3d_state(text) is None
+
+
+def test_the_redraw_time_under_the_driver_3d_is_its_base():
+    # Kodi's 3D mode is what the display shows (the frame-packed 1080p24 of 2205 lines);
+    # the base carrying it sends one eye in its scan time, rounded up as picture_us rounds
+    fp = "height: 2205\nhtotal: 2750\nvtotal: 2250\nvideo_clk: 148500\n"
+    state = core.parse_fs3d_state("on 23.976 95.904 1080p165hz 165 4 5602")
+    assert core.scan_picture_us(state) == 5700 == core.picture_us(timing(VINFO_165))
+    assert core.picture_now_us(state, timing(fp)) == 5700
+    assert core.picture_now_us(None, timing(VINFO_165)) == 5700     # a build without the state
+    assert core.picture_now_us(None, timing(VINFO_GUI)) is None
+    assert core.scan_picture_us(core.parse_fs3d_state("on 24 96 1080p120hz 120 4 8000")) == 8000
+
+
+def test_the_depth_labels_and_range():
+    assert core.depth_label(0) == "0 px"
+    assert core.depth_label(4) == "4 px closer"
+    assert core.depth_label(-4) == "4 px further"
+    assert core.clamp_depth(25) == 20 and core.clamp_depth(-25) == -20
+    assert core.delay_label(1300) == "1300 µs" and core.delay_label(-400) == "-400 µs"
+
+
+def test_the_slider_message():
+    assert core.set_message("depth", -4) == "set_depth_-4"
+    assert core.parse_set_message("set_depth_-4") == ("depth", -4)
+    assert core.parse_set_message("set_subtitledepth_3") == ("subtitledepth", 3)
+    assert core.parse_set_message("set_delay_-21000") == ("delay", -21000)
+    assert core.parse_set_message("set_volume_3") is None
+    assert core.parse_set_message("set_depth_x") is None
+    assert core.parse_set_message("delay_25_900") is None

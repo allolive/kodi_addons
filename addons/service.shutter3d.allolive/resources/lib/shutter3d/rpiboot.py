@@ -89,10 +89,12 @@ def find(sysfs=SYSFS_USB):
             continue
         d = os.path.join(sysfs, name)
         try:
-            vendor, product = int(_attr(d, "idVendor"), 16), int(_attr(d, "idProduct"), 16)
+            if int(_attr(d, "idVendor"), 16) != VENDOR:      # the product read only for a Pi's vendor
+                continue
+            product = int(_attr(d, "idProduct"), 16)
         except (OSError, ValueError):
             continue
-        if vendor == VENDOR and product in PRODUCTS:
+        if product in PRODUCTS:
             found.append(BootDevice(d))
     return found
 
@@ -251,8 +253,10 @@ def boot(boot_dir, log=lambda msg: None, timeout_s=30.0):
 
 
 def _attr(sysdir, name):
-    with open(os.path.join(sysdir, name)) as f:
-        return f.read().strip()
+    """A sysfs attribute, read unbuffered: find() reads every USB device's ids every WATCH_S, and a
+    buffered open() makes a buffer of io.DEFAULT_BUFFER_SIZE (128 KiB since Python 3.14) for each."""
+    with open(os.path.join(sysdir, name), "rb", buffering=0) as f:
+        return f.read().decode("utf-8", "replace").strip()
 
 
 def _serial(dev):

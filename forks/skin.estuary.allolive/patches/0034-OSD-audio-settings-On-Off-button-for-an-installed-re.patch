@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: allolive <160342668+allolive@users.noreply.github.com>
+Date: Tue, 1 Dec 2026 21:37:31 -0500
+Subject: [PATCH] OSD audio settings: On/Off button for an installed renderer
+ add-on
+
+During playback the audio settings dialog (osdaudiosettings) has a
+button under Close that reads "<add-on>: On" or "<add-on>: Off", live
+from the Window(Home) property the add-on sets, and turns it the other
+way when pressed, through the add-on's own toggle (RunScript): the
+switch itself, its first-On question and its fades stay the add-on's.
+It is shown only in that dialog and only while the renderer add-on is
+installed and enabled; the other dialogs that share DialogSettings.xml
+do not get it. The texts are the add-on's own strings.
+
+Signed-off-by: allolive <160342668+allolive@users.noreply.github.com>
+---
+ xml/DialogSettings.xml | 6 ++++++
+ xml/Variables.xml      | 4 ++++
+ 2 files changed, 10 insertions(+)
+
+diff --git a/xml/DialogSettings.xml b/xml/DialogSettings.xml
+index 3241e9e..228b9dd 100644
+--- a/xml/DialogSettings.xml
++++ b/xml/DialogSettings.xml
+@@ -96,6 +96,12 @@
+ 					<param name="onclick" value="RunScript(service.shutter3d.allolive,slider,subtitledepth)" />
+ 					<param name="visible" value="Window.IsActive(osdsubtitlesettings) + Player.HasVideo + !String.IsEqual(System.StereoscopicMode,0) + !String.IsEqual(System.StereoscopicMode,9) + !String.IsEmpty(Window(Home).Property(service.shutter3d.allolive.subtitledepth))" />
+ 				</include>
++				<include content="DefaultDialogButton">
++					<param name="id" value="70201" />
++					<param name="label" value="$ADDON[service.virtualsound.allolive 30000]: $VAR[RendererSwitchVar]" />
++					<param name="onclick" value="RunScript(service.virtualsound.allolive,toggle)" />
++					<param name="visible" value="Window.IsActive(osdaudiosettings) + System.AddonIsEnabled(service.virtualsound.allolive)" />
++				</include>
+ 			</control>
+ 			<control type="scrollbar" id="60">
+ 				<left>1189</left>
+diff --git a/xml/Variables.xml b/xml/Variables.xml
+index 721872e..59a12c6 100644
+--- a/xml/Variables.xml
++++ b/xml/Variables.xml
+@@ -1,5 +1,9 @@
+ <?xml version="1.0" encoding="UTF-8"?>
+ <includes>
++	<variable name="RendererSwitchVar">
++		<value condition="String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)">$ADDON[service.virtualsound.allolive 30020]</value>
++		<value>$ADDON[service.virtualsound.allolive 30021]</value>
++	</variable>
+ 	<variable name="PpiVideoTypeVar">
+ 		<value condition="String.IsEqual(VideoPlayer.HdrType,dolbyvision)">Dolby Vision $VAR[DVProfileELVar]</value>
+ 		<value condition="String.IsEqual(VideoPlayer.HdrType,hdr10plus)">HDR10+</value>
+-- 
+2.43.0
+

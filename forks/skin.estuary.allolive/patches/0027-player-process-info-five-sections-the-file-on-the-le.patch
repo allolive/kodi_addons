@@ -1,0 +1,429 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: allolive <160342668+allolive@users.noreply.github.com>
+Date: Thu, 5 Nov 2026 20:11:09 -0500
+Subject: [PATCH 27/32] player process info: five sections, the file on the
+ left, its output on the right
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Feedback: the tracker's details ran on one scrolling line. The panel now
+reads in five sections: VIDEO (left top) and AUDIO (left bottom) say
+what the file is; SYSTEM (middle top) the box; DISPLAY (right top) and
+SPEAKERS (right bottom) how it comes out. In SPEAKERS, Virtual 360°
+sound, the head position and the tracker's battery each have a line of
+their own; passthrough or Kodi's own output channels otherwise.
+
+Signed-off-by: allolive <160342668+allolive@users.noreply.github.com>
+---
+ language/resource.language.en_gb/strings.po |  20 ++
+ xml/DialogPlayerProcessInfo.xml             | 240 ++++++++++----------
+ 2 files changed, 142 insertions(+), 118 deletions(-)
+
+diff --git a/language/resource.language.en_gb/strings.po b/language/resource.language.en_gb/strings.po
+index f4400a8..428b7c2 100644
+--- a/language/resource.language.en_gb/strings.po
++++ b/language/resource.language.en_gb/strings.po
+@@ -1084,6 +1084,26 @@ msgctxt "#31643"
+ msgid "Tracker"
+ msgstr ""
+ 
++msgctxt "#31644"
++msgid "VIDEO"
++msgstr ""
++
++msgctxt "#31645"
++msgid "AUDIO"
++msgstr ""
++
++msgctxt "#31646"
++msgid "SYSTEM"
++msgstr ""
++
++msgctxt "#31647"
++msgid "DISPLAY"
++msgstr ""
++
++msgctxt "#31648"
++msgid "SPEAKERS"
++msgstr ""
++
+ msgctxt "#31700"
+ msgid "Inter (Modern)"
+ msgstr ""
+diff --git a/xml/DialogPlayerProcessInfo.xml b/xml/DialogPlayerProcessInfo.xml
+index dc518a1..35ed41d 100644
+--- a/xml/DialogPlayerProcessInfo.xml
++++ b/xml/DialogPlayerProcessInfo.xml
+@@ -129,180 +129,171 @@
+ 					<info>PVR.ActStreamProgrSNR</info>
+ 				</control>
+ 			</control>
++			<!-- left top: the file's video -->
+ 			<control type="grouplist">
+ 				<left>50</left>
+-				<top>-204</top>
++				<top>-214</top>
+ 				<visible>String.IsEqual(Window(Home).Property(PlayerInfoDialogFocus),5553)</visible>
+ 				<control type="label">
+-					<width>900</width>
+-					<height>40</height>
++					<width>820</width>
++					<height>30</height>
+ 					<aligny>bottom</aligny>
+-					<label>$INFO[Player.Process(videodecoder),[COLOR button_focus]$LOCALIZE[31139]:[/COLOR] ]$VAR[VideoHWDecoder, (,)]</label>
+-					<font>font12</font>
++					<label>[COLOR button_focus]$LOCALIZE[31644][/COLOR]</label>
++					<font>font10</font>
+ 					<shadowcolor>black</shadowcolor>
+-					<visible>Player.HasVideo</visible>
+ 				</control>
+ 				<control type="label">
+-					<width>900</width>
+-					<height>40</height>
++					<width>820</width>
++					<height>34</height>
+ 					<aligny>bottom</aligny>
+-					<label>$INFO[Player.Process(deintmethod),[COLOR button_focus]$LOCALIZE[16038]:[/COLOR] ]</label>
++					<label>[COLOR button_focus]$LOCALIZE[31635]:[/COLOR] $VAR[HDRcodectypeVar] $VAR[DVProfileELVar]  $VAR[VideoResolutionTypeVar]  $VAR[VideoCodecVar]</label>
+ 					<font>font12</font>
+ 					<shadowcolor>black</shadowcolor>
+ 					<visible>Player.HasVideo</visible>
+ 				</control>
+ 				<control type="label">
+-					<width>900</width>
+-					<height>40</height>
++					<width>820</width>
++					<height>34</height>
+ 					<aligny>bottom</aligny>
+ 					<label>$INFO[Player.Process(videowidth),[COLOR button_focus]$LOCALIZE[38031]:[/COLOR] ,x]$INFO[Player.Process(videoheight)]$INFO[Player.Process(videoscantype)]$INFO[Player.Process(videodar),$COMMA , AR]$INFO[Player.Process(videofps),$COMMA , FPS]$INFO[Player.Process(videolivebitrate),$COMMA ,]</label>
+ 					<font>font12</font>
+ 					<shadowcolor>black</shadowcolor>
++					<visible>Player.HasVideo</visible>
+ 				</control>
+ 				<control type="label">
+-					<width>900</width>
+-					<height>40</height>
++					<width>820</width>
++					<height>34</height>
+ 					<aligny>bottom</aligny>
+-					<label>[COLOR button_focus]$LOCALIZE[471]:[/COLOR] $INFO[Player.Process(audiochannels),]</label>
++					<label>$INFO[Player.Process(videodecoder),[COLOR button_focus]$LOCALIZE[31139]:[/COLOR] ]$VAR[VideoHWDecoder, (,)]$INFO[Player.Process(deintmethod),  ·  [COLOR button_focus]$LOCALIZE[16038]:[/COLOR] ]</label>
+ 					<font>font12</font>
+ 					<shadowcolor>black</shadowcolor>
++					<visible>Player.HasVideo</visible>
+ 				</control>
++			</control>
++			<!-- left bottom: the file's audio -->
++			<control type="grouplist">
++				<left>50</left>
++				<top>-64</top>
++				<visible>String.IsEqual(Window(Home).Property(PlayerInfoDialogFocus),5553)</visible>
+ 				<control type="label">
+-					<width>900</width>
+-					<height>40</height>
++					<width>820</width>
++					<height>30</height>
+ 					<aligny>bottom</aligny>
+-					<label>[COLOR button_focus]$LOCALIZE[31606]:[/COLOR] $VAR[audiostats]</label>
+-					<font>font12</font>
++					<label>[COLOR button_focus]$LOCALIZE[31645][/COLOR]</label>
++					<font>font10</font>
+ 					<shadowcolor>black</shadowcolor>
+ 				</control>
+ 				<control type="label">
+-					<width>900</width>
+-					<height>40</height>
++					<width>820</width>
++					<height>34</height>
+ 					<aligny>bottom</aligny>
+-					<label>$INFO[Player.CacheLevel,[COLOR button_focus]$LOCALIZE[31633]:[/COLOR] , %]</label>
++					<label>[COLOR button_focus]$LOCALIZE[31604]:[/COLOR] $VAR[AudioCodecWithoutObjectVar]  $VAR[AudioChannelsVar]</label>
+ 					<font>font12</font>
+ 					<shadowcolor>black</shadowcolor>
+-					<visible>Player.HasVideo</visible>
++					<visible>!String.IsEmpty(VideoPlayer.AudioCodec)</visible>
+ 				</control>
+ 				<control type="label">
+ 					<width>820</width>
+-					<height>40</height>
++					<height>34</height>
+ 					<aligny>bottom</aligny>
+-					<label>$INFO[System.CpuUsage,[COLOR button_focus]$LOCALIZE[31609]:[/COLOR] ]</label>
++					<label>[COLOR button_focus]$LOCALIZE[31640]:[/COLOR] $VAR[VideoplayerObjectAudioTypeVar]</label>
+ 					<font>font12</font>
+-					<scroll>true</scroll>
+ 					<shadowcolor>black</shadowcolor>
+-					<visible>System.SupportsCPUUsage</visible>
++					<visible>[String.IsEqual(VideoPlayer.AudioCodec,eac3_ddp_atmos) | String.IsEqual(VideoPlayer.AudioCodec,truehd_atmos) | String.IsEqual(VideoPlayer.AudioCodec,dtshd_ma_x) | String.IsEqual(VideoPlayer.AudioCodec,dtshd_ma_x_imax)]</visible>
+ 				</control>
+ 				<control type="label">
+-					<height>6</height>
+-					<width>750</width>
++					<width>820</width>
++					<height>34</height>
+ 					<aligny>bottom</aligny>
+-					<label></label>
+-					<font>font8</font>
++					<label>[COLOR button_focus]$LOCALIZE[471]:[/COLOR] $INFO[Player.Process(audiochannels),]  ·  [COLOR button_focus]$LOCALIZE[31606]:[/COLOR] $VAR[audiostats]</label>
++					<font>font12</font>
+ 					<shadowcolor>black</shadowcolor>
+ 				</control>
+-				<control type="progress">
+-					<description>CPU BAR</description>
+-					<width>750</width>
+-					<height>18</height>
+-					<info>System.CPUUsage</info>
++				<control type="label">
++					<width>820</width>
++					<height>34</height>
++					<aligny>bottom</aligny>
++					<label>[COLOR button_focus]$LOCALIZE[21447]:[/COLOR] $VAR[ActiveVideoPlayerAudioLanguage]  ·  [COLOR button_focus]$LOCALIZE[21448]:[/COLOR] $VAR[ActiveVideoPlayerSubtitleLang]</label>
++					<font>font12</font>
++					<shadowcolor>black</shadowcolor>
+ 				</control>
+ 			</control>
++			<!-- middle top: the box -->
+ 			<control type="grouplist">
+ 				<left>900</left>
+-				<top>-204</top>
++				<top>-214</top>
+ 				<visible>String.IsEqual(Window(Home).Property(PlayerInfoDialogFocus),5553)</visible>
+ 				<control type="label">
+-					<width>420</width>
+-					<height>40</height>
++					<width>400</width>
++					<height>30</height>
+ 					<aligny>bottom</aligny>
+-					<label>[COLOR button_focus]$LOCALIZE[31635]:[/COLOR] $VAR[HDRcodectypeVar] $VAR[DVProfileELVar]</label>
+-					<font>font12</font>
++					<label>[COLOR button_focus]$LOCALIZE[31646][/COLOR]</label>
++					<font>font10</font>
+ 					<shadowcolor>black</shadowcolor>
+-					<visible>Player.HasVideo</visible>
+ 				</control>
+ 				<control type="label">
+-					<width>420</width>
+-					<height>40</height>
++					<width>400</width>
++					<height>34</height>
+ 					<aligny>bottom</aligny>
+-					<label>[COLOR button_focus]$LOCALIZE[31639]: [/COLOR]$VAR[VideoResolutionTypeVar]  $VAR[VideoCodecVar]</label>
++					<label>$INFO[System.CpuUsage,[COLOR button_focus]$LOCALIZE[31609]:[/COLOR] ]</label>
+ 					<font>font12</font>
+ 					<shadowcolor>black</shadowcolor>
+-					<visible>Player.HasVideo</visible>
++					<visible>System.SupportsCPUUsage</visible>
+ 				</control>
+-				<control type="label">
+-					<width>420</width>
+-					<height>40</height>
+-					<aligny>bottom</aligny>
+-					<label>[COLOR button_focus]$LOCALIZE[31604]: [/COLOR]$VAR[AudioCodecWithoutObjectVar]  $VAR[AudioChannelsVar]</label>
+-					<font>font12</font>
+-					<shadowcolor>black</shadowcolor>
+-					<visible>!String.IsEmpty(VideoPlayer.AudioCodec)</visible>
++				<control type="progress">
++					<description>CPU BAR</description>
++					<width>380</width>
++					<height>12</height>
++					<info>System.CPUUsage</info>
+ 				</control>
+ 				<control type="label">
+-					<width>420</width>
+-					<height>40</height>
++					<width>400</width>
++					<height>34</height>
+ 					<aligny>bottom</aligny>
+-					<label>[COLOR button_focus]$LOCALIZE[31640]: [/COLOR]$VAR[VideoplayerObjectAudioTypeVar]</label>
++					<label>$INFO[System.CpuFrequency,[COLOR button_focus]$LOCALIZE[31631]:[/COLOR] ]$INFO[System.CPUTemperature,  ·  ]</label>
+ 					<font>font12</font>
+ 					<shadowcolor>black</shadowcolor>
+-					<visible>[String.IsEqual(VideoPlayer.AudioCodec,eac3_ddp_atmos) | String.IsEqual(VideoPlayer.AudioCodec,truehd_atmos) | String.IsEqual(VideoPlayer.AudioCodec,dtshd_ma_x) | String.IsEqual(VideoPlayer.AudioCodec,dtshd_ma_x_imax)]</visible>
+ 				</control>
+ 				<control type="label">
+-					<width>420</width>
+-					<height>40</height>
++					<width>400</width>
++					<height>34</height>
+ 					<aligny>bottom</aligny>
+-					<label>[COLOR button_focus]$LOCALIZE[21447]: [/COLOR]$VAR[ActiveVideoPlayerAudioLanguage]</label>
++					<label>[COLOR button_focus]$LOCALIZE[31030]:[/COLOR] $INFO[system.memory(used)] / $INFO[system.memory(total)] - $INFO[system.memory(used.percent)]</label>
+ 					<font>font12</font>
+ 					<shadowcolor>black</shadowcolor>
+-					<visible>!String.IsEmpty(VideoPlayer.AudioLanguage)</visible>
++				</control>
++				<control type="progress">
++					<description>RAM BAR</description>
++					<width>380</width>
++					<height>12</height>
++					<info>system.memory(used)</info>
+ 				</control>
+ 				<control type="label">
+-					<width>425</width>
+-					<height>40</height>
++					<width>400</width>
++					<height>34</height>
+ 					<aligny>bottom</aligny>
+-					<label>[COLOR button_focus]$LOCALIZE[21448]: [/COLOR]$VAR[ActiveVideoPlayerSubtitleLang]</label>
++					<label>$INFO[Player.CacheLevel,[COLOR button_focus]$LOCALIZE[31633]:[/COLOR] , %]</label>
+ 					<font>font12</font>
+-					<scroll>true</scroll>
+ 					<shadowcolor>black</shadowcolor>
++					<visible>Player.HasVideo</visible>
+ 				</control>
+ 			</control>
++			<!-- right top: what goes to the display -->
+ 			<control type="grouplist">
+-				<left>900</left>
+-				<top>35</top>
++				<left>1340</left>
++				<top>-214</top>
+ 				<visible>String.IsEqual(Window(Home).Property(PlayerInfoDialogFocus),5553)</visible>
+ 				<control type="label">
+-					<width>870</width>
+-					<height>40</height>
+-					<aligny>bottom</aligny>
+-					<label>[COLOR button_focus]$LOCALIZE[31030]:[/COLOR] $INFO[system.memory(used)] / $INFO[system.memory(total)] - $INFO[system.memory(used.percent)]</label>
+-					<font>font12</font>
+-					<shadowcolor>black</shadowcolor>
+-					<visible>Player.HasVideo</visible>
+-				</control>
+-				<control type="label">
+-					<height>6</height>
+-					<width>870</width>
++					<width>540</width>
++					<height>30</height>
+ 					<aligny>bottom</aligny>
+-					<label></label>
+-					<font>font8</font>
++					<label>[COLOR button_focus]$LOCALIZE[31647][/COLOR]</label>
++					<font>font10</font>
+ 					<shadowcolor>black</shadowcolor>
+ 				</control>
+-				<control type="progress">
+-					<description>RAM BAR</description>
+-					<width>970</width>
+-					<height>18</height>
+-					<info>system.memory(used)</info>
+-				</control>
+-			</control>
+-			<control type="grouplist">
+-				<left>1350</left>
+-				<top>-204</top>
+-				<visible>Control.HasFocus(5553)</visible>
+ 				<control type="label">
+-					<width>520</width>
+-					<height>40</height>
++					<width>540</width>
++					<height>34</height>
+ 					<aligny>bottom</aligny>
+ 					<label>$INFO[Player.Process(amlogic.displaymode),[COLOR button_focus]$LOCALIZE[31636]:[/COLOR] ]</label>
+ 					<font>font12</font>
+@@ -310,8 +301,8 @@
+ 					<visible>Player.HasVideo</visible>
+ 				</control>
+ 				<control type="label">
+-					<width>420</width>
+-					<height>40</height>
++					<width>540</width>
++					<height>34</height>
+ 					<aligny>bottom</aligny>
+ 					<label>$INFO[Player.Process(amlogic.eoft_gamut),[COLOR button_focus]$LOCALIZE[31637]:[/COLOR] ]</label>
+ 					<font>font12</font>
+@@ -319,59 +310,72 @@
+ 					<visible>Player.HasVideo</visible>
+ 				</control>
+ 				<control type="label">
+-					<width>420</width>
+-					<height>40</height>
++					<width>540</width>
++					<height>34</height>
+ 					<aligny>bottom</aligny>
+ 					<label>$INFO[Player.Process(amlogic.pixformat),[COLOR button_focus]$LOCALIZE[31638]:[/COLOR] ]</label>
+ 					<font>font12</font>
+ 					<shadowcolor>black</shadowcolor>
+ 					<visible>Player.HasVideo</visible>
+ 				</control>
++			</control>
++			<!-- right bottom: what is heard -->
++			<control type="grouplist">
++				<left>1340</left>
++				<top>-64</top>
++				<visible>String.IsEqual(Window(Home).Property(PlayerInfoDialogFocus),5553)</visible>
+ 				<control type="label">
+-					<width>520</width>
+-					<height>40</height>
++					<width>540</width>
++					<height>30</height>
+ 					<aligny>bottom</aligny>
+-					<label>[COLOR button_focus]$LOCALIZE[472]:[/COLOR] $INFO[Player.Process(audiochannelssink),]</label>
+-					<font>font12</font>
+-					<scroll>true</scroll>
++					<label>[COLOR button_focus]$LOCALIZE[31648][/COLOR]</label>
++					<font>font10</font>
+ 					<shadowcolor>black</shadowcolor>
+-					<visible>!Player.Passthrough + !String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
+ 				</control>
+ 				<control type="label">
+-					<width>520</width>
+-					<height>40</height>
++					<width>540</width>
++					<height>34</height>
+ 					<aligny>bottom</aligny>
+-					<label>[COLOR button_focus]$LOCALIZE[472]:[/COLOR] $LOCALIZE[31642]$INFO[Window(Home).Property(service.virtualsound.allolive.head),  ·  ,]$INFO[Window(Home).Property(service.virtualsound.allolive.headbattery),  ·  $LOCALIZE[31643] ,]</label>
++					<label>$LOCALIZE[31642]</label>
+ 					<font>font12</font>
+-					<scroll>true</scroll>
+ 					<shadowcolor>black</shadowcolor>
+ 					<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
+ 				</control>
+ 				<control type="label">
+-					<width>520</width>
+-					<height>40</height>
++					<width>540</width>
++					<height>34</height>
+ 					<aligny>bottom</aligny>
+-					<label>[COLOR button_focus]$LOCALIZE[472]:[/COLOR] $LOCALIZE[31641]</label>
++					<label>$INFO[Window(Home).Property(service.virtualsound.allolive.head)]</label>
+ 					<font>font12</font>
+-					<scroll>true</scroll>
+ 					<shadowcolor>black</shadowcolor>
+-					<visible>Player.Passthrough + !String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
++					<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true) + !String.IsEmpty(Window(Home).Property(service.virtualsound.allolive.head))</visible>
++				</control>
++				<control type="label">
++					<width>540</width>
++					<height>34</height>
++					<aligny>bottom</aligny>
++					<label>$INFO[Window(Home).Property(service.virtualsound.allolive.headbattery),$LOCALIZE[31643] , %]</label>
++					<font>font12</font>
++					<shadowcolor>black</shadowcolor>
++					<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true) + !String.IsEmpty(Window(Home).Property(service.virtualsound.allolive.headbattery))</visible>
+ 				</control>
+ 				<control type="label">
+-					<width>420</width>
+-					<height>40</height>
++					<width>540</width>
++					<height>34</height>
+ 					<aligny>bottom</aligny>
+-					<label>$INFO[System.CpuFrequency,[COLOR button_focus]$LOCALIZE[31631]:[/COLOR] ]</label>
++					<label>$LOCALIZE[31641]</label>
+ 					<font>font12</font>
+ 					<shadowcolor>black</shadowcolor>
++					<visible>Player.Passthrough + !String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
+ 				</control>
+ 				<control type="label">
+-					<width>420</width>
+-					<height>40</height>
++					<width>540</width>
++					<height>34</height>
+ 					<aligny>bottom</aligny>
+-					<label>$INFO[System.CPUTemperature,[COLOR button_focus]$LOCALIZE[31632]:[/COLOR] ]</label>
++					<label>$INFO[Player.Process(audiochannelssink)]</label>
+ 					<font>font12</font>
+ 					<shadowcolor>black</shadowcolor>
++					<visible>!Player.Passthrough + !String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
+ 				</control>
+ 			</control>
+ 			<control type="grouplist" id="5550">

@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: allolive <160342668+allolive@users.noreply.github.com>
 Date: Thu, 5 Nov 2026 14:03:39 -0500
-Subject: [PATCH 26/26] player process info: the video's live bitrate shows
+Subject: [PATCH 26/32] player process info: the video's live bitrate shows
 
 Upstream's label read $INFO[Player.Process(videolivebitrate,$COMMA ,]:
 the closing parenthesis missing, so Kodi logged "unmatched parentheses"

@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: allolive <160342668+allolive@users.noreply.github.com>
 Date: Tue, 3 Nov 2026 21:16:57 -0500
-Subject: [PATCH 25/26] player process info: the head tracker's battery after
+Subject: [PATCH 25/32] player process info: the head tracker's battery after
  its position
 
 Channels out under Virtual Sound ends with "Tracker 80 %" when the

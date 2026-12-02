@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: allolive <160342668+allolive@users.noreply.github.com>
 Date: Thu, 15 Oct 2026 18:33:34 -0400
-Subject: [PATCH 17/26] subtitle select dialog: realign on/off button
+Subject: [PATCH 17/32] subtitle select dialog: realign on/off button
 
 The subtitle select dialog gets a side button that turns the
 realignment of a subtitle file on or off while the video plays,
@@ -15,7 +15,7 @@ Touches Includes_DialogSelect.xml, Variables.xml.
  2 files changed, 9 insertions(+)
 
 diff --git a/xml/Includes_DialogSelect.xml b/xml/Includes_DialogSelect.xml
-index 8f01487..40853cb 100644
+index 38e7e12..9488d7f 100644
 --- a/xml/Includes_DialogSelect.xml
 +++ b/xml/Includes_DialogSelect.xml
 @@ -797,6 +797,11 @@

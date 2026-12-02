@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: allolive <160342668+allolive@users.noreply.github.com>
 Date: Sat, 17 Oct 2026 15:05:00 -0400
-Subject: [PATCH 22/26] volume bar: show the CEC amp's level
+Subject: [PATCH 22/32] volume bar: show the CEC amp's level
 
 When an amp handles volume over CEC, Kodi's own volume sits at 100% and
 the ring would always be full. Kodi (patch 21-kodi-cec_volume) publishes

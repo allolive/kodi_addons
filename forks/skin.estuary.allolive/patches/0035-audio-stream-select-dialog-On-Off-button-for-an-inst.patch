@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: allolive <160342668+allolive@users.noreply.github.com>
+Date: Tue, 1 Dec 2026 22:32:24 -0500
+Subject: [PATCH] audio stream select dialog: On/Off button for an installed
+ renderer add-on
+
+The audio dialog the OSD's audio button opens is the audio stream picker
+(dialogselectaudio, window 12301, DialogSelect.xml's
+VideoDialogSelectAudioLayout), not the audio settings. Its button column
+(Offset, Settings) gets the same "<add-on>: On/Off" button as the
+audio settings, last in the column: the label read live from the
+Window(Home) property the add-on sets, the add-on's own toggle on press.
+Shown only in that dialog (its layout is included for it alone, and the
+button's visibility names it too) while the renderer add-on is
+installed and enabled. Right from the stream list reaches the column as
+before; Back closes the dialog as before.
+
+Signed-off-by: allolive <160342668+allolive@users.noreply.github.com>
+---
+ xml/Includes_DialogSelect.xml | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/xml/Includes_DialogSelect.xml b/xml/Includes_DialogSelect.xml
+index 6300ef3..02f3bae 100644
+--- a/xml/Includes_DialogSelect.xml
++++ b/xml/Includes_DialogSelect.xml
+@@ -611,6 +611,12 @@
+ 					<param name="label" value="Settings" />
+ 					<param name="onclick" value="ActivateWindow(osdaudiosettings)" />
+ 				</include>
++				<include content="DefaultDialogButton">
++					<param name="id" value="70201" />
++					<param name="label" value="$ADDON[service.virtualsound.allolive 30000]: $VAR[RendererSwitchVar]" />
++					<param name="onclick" value="RunScript(service.virtualsound.allolive,toggle)" />
++					<param name="visible" value="Window.IsActive(dialogselectaudio) + System.AddonIsEnabled(service.virtualsound.allolive)" />
++				</include>
+ 			</control>
+ 		</control>
+ 	</include>
+-- 
+2.43.0
+

@@ -1,12 +1,17 @@
 """Programs -> Active 3D for VRR displays: the emitter's status, the glasses test and the
 test pattern. The window stays up; the service owns the emitter and does what
-the buttons ask. The eye switch delay is Kodi's 3D glasses delay, set while
-3D plays (over the test pattern, the skin's video stream dialog, or the
-player's video settings)."""
+the buttons ask. The eye switch delay is the 3D glasses delay the service keeps
+for each film rate, set while 3D plays (over the test pattern, or with the
+skin's buttons in the video stream dialog and the player's video settings).
+
+RunScript(service.shutter3d.allolive,slider,<delay|depth|subtitledepth>) opens
+the slider the skin's buttons show while 3D plays; RunScript(...,delay) the
+delay of each film rate."""
 
 import os
 import sys
 import threading
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "resources", "lib"))
 
@@ -14,7 +19,7 @@ import xbmc  # noqa: E402
 import xbmcgui  # noqa: E402
 
 from shutter3d import core  # noqa: E402
-from shutter3d.ids import ADDON, DELAY_SETTING, read_state, rpc, tell_service  # noqa: E402
+from shutter3d.ids import ADDON, FS3D_CONTROL_SETTING, read_state, rpc, tell_service  # noqa: E402
 from shutter3d.status import GLASSES, summary  # noqa: E402
 
 NAME = ADDON.getAddonInfo("name").replace(" (allolive)", "")
@@ -22,8 +27,9 @@ MEDIA = os.path.join(ADDON.getAddonInfo("path"), "resources", "media")
 # film rate -> the refresh the box shows it at in 3D, in mHz; a test pattern for
 # each, crosstalk-<rate>.3D.SBS.mkv
 RATES = {core.rate_name(fps): core.display_mhz(fps) for fps in core.FILM_RATES}
-# Kodi's preferred 3D mode, and Active 3D for VRR displays in it and in GUI.SetStereoscopicMode
-MODE_SETTING, HFR_VRR, HFR_VRR_NAME = "videoscreen.preferedstereoscopicmode", 10, "hfr_vrr"
+# Kodi's preferred 3D mode, and its Hardware based mode in it and in GUI.SetStereoscopicMode:
+# frame-sequential 3D on a VRR display while the yacer control is on
+MODE_SETTING, HARDWARE, HARDWARE_NAME = "videoscreen.preferedstereoscopicmode", 8, "hardware_based"
 BACK = (xbmcgui.ACTION_PARENT_DIR, xbmcgui.ACTION_PREVIOUS_MENU, xbmcgui.ACTION_NAV_BACK)
 
 
@@ -170,8 +176,9 @@ class Tune(xbmcgui.WindowXMLDialog):
                 self.refresh()
 
     def delay(self):
-        """The delay kept for the pattern's rate, or Kodi's where it starts."""
-        return (read_state().get("delays") or {}).get(self.rate, kodi_delay())
+        """The delay kept for the pattern's rate, or the one in use where it starts."""
+        state = read_state()
+        return (state.get("delays") or {}).get(self.rate, delay_in_use(state))
 
     def change(self, control, step):
         """step: -1 (Left), +1 (Right) or 0 (Select)."""
@@ -245,20 +252,22 @@ def pattern_file(rate):
 
 
 def require_active_3d():
-    """True when Active 3D is Kodi's preferred 3D mode; otherwise says where to
-    choose it (a pattern forced into it then breaks playback)."""
-    if setting(MODE_SETTING) == HFR_VRR:
+    """True when 3D on a VRR display is on and Hardware based is Kodi's preferred
+    3D mode; otherwise says where to choose them (a pattern forced into the mode
+    then breaks playback)."""
+    if setting(FS3D_CONTROL_SETTING) is True and setting(MODE_SETTING) == HARDWARE:
         return True
-    xbmcgui.Dialog().ok(NAME, "The test patterns need Settings > System > Display > Stereoscopic "
-                        "3D > Preferred mode: Active 3D for VRR displays. It is offered when the "
-                        "TV reports game VRR at 120 Hz or more and no HDMI 3D.")
+    xbmcgui.Dialog().ok(NAME, "The test patterns need Settings > System > Yacer > Video > 3D on a "
+                        "VRR display, and Settings > System > Display > Stereoscopic 3D > "
+                        "Preferred mode: Hardware based. It is offered when the TV reports game "
+                        "VRR at 120 Hz or more and no HDMI 3D.")
     return False
 
 
 def play_pattern(pattern):
-    """The test pattern in HFR VRR, the mode chosen as if by hand before it
-    starts, so Kodi does not ask. A film already playing is stopped first, if
-    the viewer agrees."""
+    """The test pattern in frame-sequential 3D, the mode chosen as if by hand
+    before it starts, so Kodi does not ask. A film already playing is stopped
+    first, if the viewer agrees."""
     player = Stops()
     if player.isPlaying():
         if not xbmcgui.Dialog().yesno(NAME, "Stop what is playing and play the test pattern?"):
@@ -267,7 +276,7 @@ def play_pattern(pattern):
         # after the player has closed: wait for it, not for the player
         player.stop()
         wait_until(player.stopped.is_set)
-    rpc("GUI.SetStereoscopicMode", mode=HFR_VRR_NAME)
+    rpc("GUI.SetStereoscopicMode", mode=HARDWARE_NAME)
     player.play(pattern)
     if wait_until(lambda: playing_pattern(player, pattern)):
         return True
@@ -301,9 +310,10 @@ def playing_pattern(player, pattern):
 
 
 def redraw_auto_us():
-    """The automatic redraw time of the mode being sent, while it is a 3D base,
-    else the one the service kept from the last 3D film."""
-    base = core.base_picture_us(core.parse_vinfo(core.read_sysfs(core.DISPLAY_VINFO)))
+    """The automatic redraw time of the 3D base being sent, else the one the
+    service kept from the last 3D film."""
+    base = core.picture_now_us(core.parse_fs3d_state(core.read_sysfs(core.FS3D_STATE)),
+                               core.parse_vinfo(core.read_sysfs(core.DISPLAY_VINFO)))
     return ADDON.getSettingInt("lens_redraw_auto_us") if base is None else base
 
 
@@ -312,17 +322,18 @@ def setting(setting_id):
     return (rpc("Settings.GetSettingValue", setting=setting_id) or {}).get("value")
 
 
-def kodi_delay():
-    """Kodi's 3D glasses delay as it is now (where a rate not tuned yet starts)."""
-    value = setting(DELAY_SETTING)
+def delay_in_use(state):
+    """The 3D glasses delay in use (where a rate not tuned yet starts)."""
+    value = state.get("delay")
     return value if isinstance(value, int) else 0
 
 
 def edit_delays():
     """Settings -> 3D glasses delay: the delay of each film rate, set by hand.
     The service keeps them and applies one at once if 3D plays at its rate."""
-    delays = dict(read_state().get("delays") or {})
-    start = kodi_delay()
+    state = read_state()
+    delays = dict(state.get("delays") or {})
+    start = delay_in_use(state)
     dialog = xbmcgui.Dialog()
     while True:
         rates = list(RATES)
@@ -346,9 +357,87 @@ def edit_delays():
         tell_service(core.delay_message(rate, us))
 
 
+class Slider(xbmcgui.WindowXMLDialog):
+    """One value the service keeps, on a slider: each step is applied at once.
+    Back or OK closes it, and so does a second without a key, as Kodi's own
+    slider popup."""
+    HEADING, SLIDER, VALUE = 10, 11, 12
+    IDLE_S = 1.0
+    # heading, range, step, label
+    KINDS = {
+        "delay": ("3D glasses delay", core.DELAY_MIN_US, core.DELAY_MAX_US, core.DELAY_STEP_US,
+                  core.delay_label),
+        "depth": ("3D depth", -core.DEPTH_MAX, core.DEPTH_MAX, 1, core.depth_label),
+        "subtitledepth": ("3D subtitle depth", -core.DEPTH_MAX, core.DEPTH_MAX, 1,
+                          core.depth_label),
+    }
+
+    def __init__(self, *args, **kwargs):
+        self.what = kwargs["what"]
+        self.heading, self.lo, self.hi, self.step, self.label = self.KINDS[self.what]
+        state = read_state()
+        value = state.get(self.what)
+        self.value = value if isinstance(value, int) else 0
+        self.last_key = time.monotonic()
+        self.open = False
+
+    def onInit(self):
+        self.open = True
+        self.getControl(self.HEADING).setLabel(self.heading)
+        slider = self.getControl(self.SLIDER)
+        slider.setInt(self.value, self.lo, self.step, self.hi)
+        self.getControl(self.VALUE).setLabel(self.label(self.value))
+        self.setFocusId(self.SLIDER)
+        threading.Thread(target=self.idle, daemon=True).start()
+
+    def idle(self):
+        monitor = xbmc.Monitor()
+        while self.open and not monitor.waitForAbort(0.1):
+            if time.monotonic() - self.last_key >= self.IDLE_S:
+                self.finish()
+
+    def onAction(self, action):
+        self.last_key = time.monotonic()
+        action_id = action.getId()
+        if action_id in BACK + (xbmcgui.ACTION_SELECT_ITEM,):
+            self.finish()
+        elif action_id in (xbmcgui.ACTION_MOVE_LEFT, xbmcgui.ACTION_MOVE_RIGHT):
+            self.changed()
+
+    def onClick(self, control):
+        self.last_key = time.monotonic()
+        self.changed()
+
+    def changed(self):
+        """The slider control has stepped itself: the service applies its value."""
+        value = max(self.lo, min(self.hi, self.getControl(self.SLIDER).getInt()))
+        if value == self.value:
+            return
+        self.value = value
+        self.getControl(self.VALUE).setLabel(self.label(value))
+        tell_service(core.set_message(self.what, value))
+
+    def finish(self):
+        if self.open:
+            self.open = False
+            self.close()
+
+
+def slider(what):
+    if what not in Slider.KINDS:
+        return
+    window = Slider("script-shutter3d-slider.xml", ADDON.getAddonInfo("path"), "Default", "1080i",
+                    what=what)
+    window.doModal()
+    del window
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "delay":
         edit_delays()
+        return
+    if len(sys.argv) > 2 and sys.argv[1] == "slider":
+        slider(sys.argv[2])
         return
     while True:
         window = Main("script-shutter3d-main.xml", ADDON.getAddonInfo("path"), "Default", "1080i")

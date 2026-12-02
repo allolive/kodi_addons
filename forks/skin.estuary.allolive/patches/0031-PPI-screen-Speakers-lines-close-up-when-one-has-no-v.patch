@@ -1,0 +1,254 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: allolive <160342668+allolive@users.noreply.github.com>
+Date: Thu, 5 Nov 2026 20:34:34 -0500
+Subject: [PATCH 31/32] PPI screen: Speakers lines close up when one has no
+ value
+
+On the box an empty line showed where the speaker set goes (the add-on that
+publishes it was not installed yet). The lines had fixed rows, so a
+hidden one left its row empty; they are now a list of one group per
+line, which closes up.
+
+Signed-off-by: allolive <160342668+allolive@users.noreply.github.com>
+---
+ xml/VideoOSD.xml | 226 +++++++++++++++++++++++++++++------------------
+ 1 file changed, 139 insertions(+), 87 deletions(-)
+
+diff --git a/xml/VideoOSD.xml b/xml/VideoOSD.xml
+index a9340d0..f4ee9e5 100644
+--- a/xml/VideoOSD.xml
++++ b/xml/VideoOSD.xml
+@@ -579,94 +579,146 @@
+ 						<textcolor>dialog_fg_100</textcolor>
+ 					</control>
+ 
+-					<control type="label">
+-						<top>20</top>
+-						<label>Channels out:</label>
+-						<font>font_tiny</font>
+-						<textcolor>dialog_fg_90</textcolor>
+-					</control>
+-					<control type="label">
+-						<left>170</left>
+-						<top>20</top>
+-						<width>400</width>
+-						<label>$INFO[Window(Home).Property(service.virtualsound.allolive.layout),, · ]$LOCALIZE[31642]</label>
+-						<font>font_tiny</font>
+-						<textcolor>dialog_fg_90</textcolor>
+-						<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
+-					</control>
+-					<control type="label">
+-						<left>170</left>
+-						<top>20</top>
+-						<width>400</width>
+-						<label>Passthrough$VAR[AudioCodecVar, · ,]</label>
+-						<font>font_tiny</font>
+-						<textcolor>dialog_fg_90</textcolor>
+-						<visible>Player.Passthrough + !String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
+-					</control>
+-					<control type="label">
+-						<left>170</left>
+-						<top>20</top>
+-						<width>400</width>
+-						<label>$VAR[SinkLayoutVar]</label>
+-						<font>font_tiny</font>
+-						<textcolor>dialog_fg_90</textcolor>
+-						<visible>!Player.Passthrough + !String.IsEmpty(Player.Process(audiochannelssink)) + !String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
+-					</control>
+-					<control type="label">
+-						<left>170</left>
++					<!-- one line each, in a list: a line without a value closes up instead of leaving a gap -->
++					<control type="grouplist">
+ 						<top>20</top>
+-						<label>PCM</label>
+-						<font>font_tiny</font>
+-						<textcolor>dialog_fg_90</textcolor>
+-						<visible>!Player.Passthrough + String.IsEmpty(Player.Process(audiochannelssink)) + !String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
+-					</control>
+-					<control type="label">
+-						<top>50</top>
+-						<label>Speaker set:</label>
+-						<font>font_tiny</font>
+-						<textcolor>dialog_fg_90</textcolor>
+-						<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true) + !String.IsEmpty(Window(Home).Property(service.virtualsound.allolive.setname))</visible>
+-					</control>
+-					<control type="label">
+-						<left>170</left>
+-						<top>50</top>
+-						<width>400</width>
+-						<label>$INFO[Window(Home).Property(service.virtualsound.allolive.setname)]</label>
+-						<font>font_tiny</font>
+-						<textcolor>dialog_fg_90</textcolor>
+-						<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true) + !String.IsEmpty(Window(Home).Property(service.virtualsound.allolive.setname))</visible>
+-					</control>
+-					<control type="label">
+-						<top>80</top>
+-						<label>Head:</label>
+-						<font>font_tiny</font>
+-						<textcolor>dialog_fg_90</textcolor>
+-						<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true) + !String.IsEmpty(Window(Home).Property(service.virtualsound.allolive.head))</visible>
+-					</control>
+-					<control type="label">
+-						<left>170</left>
+-						<top>80</top>
+-						<width>400</width>
+-						<label>$INFO[Window(Home).Property(service.virtualsound.allolive.head)]</label>
+-						<font>font_tiny</font>
+-						<textcolor>dialog_fg_90</textcolor>
+-						<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true) + !String.IsEmpty(Window(Home).Property(service.virtualsound.allolive.head))</visible>
+-					</control>
+-					<control type="label">
+-						<top>110</top>
+-						<label>$LOCALIZE[31643]:</label>
+-						<font>font_tiny</font>
+-						<textcolor>dialog_fg_90</textcolor>
+-						<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true) + !String.IsEmpty(Window(Home).Property(service.virtualsound.allolive.headbattery))</visible>
+-					</control>
+-					<control type="label">
+-						<left>170</left>
+-						<top>110</top>
+-						<width>400</width>
+-						<label>$INFO[Window(Home).Property(service.virtualsound.allolive.headbattery),, %]</label>
+-						<font>font_tiny</font>
+-						<textcolor>dialog_fg_90</textcolor>
+-						<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true) + !String.IsEmpty(Window(Home).Property(service.virtualsound.allolive.headbattery))</visible>
++						<width>570</width>
++						<height>150</height>
++						<itemgap>0</itemgap>
++						<orientation>vertical</orientation>
++						<control type="group">
++							<height>30</height>
++							<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
++							<control type="label">
++								<width>160</width>
++								<height>30</height>
++								<label>Channels out:</label>
++								<font>font_tiny</font>
++								<textcolor>dialog_fg_90</textcolor>
++							</control>
++							<control type="label">
++								<left>170</left>
++								<width>400</width>
++								<height>30</height>
++								<label>$INFO[Window(Home).Property(service.virtualsound.allolive.layout),, · ]$LOCALIZE[31642]</label>
++								<font>font_tiny</font>
++								<textcolor>dialog_fg_90</textcolor>
++							</control>
++						</control>
++						<control type="group">
++							<height>30</height>
++							<visible>Player.Passthrough + !String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
++							<control type="label">
++								<width>160</width>
++								<height>30</height>
++								<label>Channels out:</label>
++								<font>font_tiny</font>
++								<textcolor>dialog_fg_90</textcolor>
++							</control>
++							<control type="label">
++								<left>170</left>
++								<width>400</width>
++								<height>30</height>
++								<label>Passthrough$VAR[AudioCodecVar, · ,]</label>
++								<font>font_tiny</font>
++								<textcolor>dialog_fg_90</textcolor>
++							</control>
++						</control>
++						<control type="group">
++							<height>30</height>
++							<visible>!Player.Passthrough + !String.IsEmpty(Player.Process(audiochannelssink)) + !String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
++							<control type="label">
++								<width>160</width>
++								<height>30</height>
++								<label>Channels out:</label>
++								<font>font_tiny</font>
++								<textcolor>dialog_fg_90</textcolor>
++							</control>
++							<control type="label">
++								<left>170</left>
++								<width>400</width>
++								<height>30</height>
++								<label>$VAR[SinkLayoutVar]</label>
++								<font>font_tiny</font>
++								<textcolor>dialog_fg_90</textcolor>
++							</control>
++						</control>
++						<control type="group">
++							<height>30</height>
++							<visible>!Player.Passthrough + String.IsEmpty(Player.Process(audiochannelssink)) + !String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true)</visible>
++							<control type="label">
++								<width>160</width>
++								<height>30</height>
++								<label>Channels out:</label>
++								<font>font_tiny</font>
++								<textcolor>dialog_fg_90</textcolor>
++							</control>
++							<control type="label">
++								<left>170</left>
++								<width>400</width>
++								<height>30</height>
++								<label>PCM</label>
++								<font>font_tiny</font>
++								<textcolor>dialog_fg_90</textcolor>
++							</control>
++						</control>
++						<control type="group">
++							<height>30</height>
++							<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true) + !String.IsEmpty(Window(Home).Property(service.virtualsound.allolive.setname))</visible>
++							<control type="label">
++								<width>160</width>
++								<height>30</height>
++								<label>Speaker set:</label>
++								<font>font_tiny</font>
++								<textcolor>dialog_fg_90</textcolor>
++							</control>
++							<control type="label">
++								<left>170</left>
++								<width>400</width>
++								<height>30</height>
++								<label>$INFO[Window(Home).Property(service.virtualsound.allolive.setname)]</label>
++								<font>font_tiny</font>
++								<textcolor>dialog_fg_90</textcolor>
++							</control>
++						</control>
++						<control type="group">
++							<height>30</height>
++							<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true) + !String.IsEmpty(Window(Home).Property(service.virtualsound.allolive.head))</visible>
++							<control type="label">
++								<width>160</width>
++								<height>30</height>
++								<label>Head:</label>
++								<font>font_tiny</font>
++								<textcolor>dialog_fg_90</textcolor>
++							</control>
++							<control type="label">
++								<left>170</left>
++								<width>400</width>
++								<height>30</height>
++								<label>$INFO[Window(Home).Property(service.virtualsound.allolive.head)]</label>
++								<font>font_tiny</font>
++								<textcolor>dialog_fg_90</textcolor>
++							</control>
++						</control>
++						<control type="group">
++							<height>30</height>
++							<visible>String.IsEqual(Window(Home).Property(service.virtualsound.allolive.enabled),true) + !String.IsEmpty(Window(Home).Property(service.virtualsound.allolive.headbattery))</visible>
++							<control type="label">
++								<width>160</width>
++								<height>30</height>
++								<label>$LOCALIZE[31643]:</label>
++								<font>font_tiny</font>
++								<textcolor>dialog_fg_90</textcolor>
++							</control>
++							<control type="label">
++								<left>170</left>
++								<width>400</width>
++								<height>30</height>
++								<label>$INFO[Window(Home).Property(service.virtualsound.allolive.headbattery),, %]</label>
++								<font>font_tiny</font>
++								<textcolor>dialog_fg_90</textcolor>
++							</control>
++						</control>
+ 					</control>
+ 				</control>
+ 			</control>
