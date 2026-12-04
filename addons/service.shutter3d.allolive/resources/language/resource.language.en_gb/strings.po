@@ -67,3 +67,30 @@ msgctxt "#30031"
 msgid "When the glasses switch eyes, for each film rate (the screen draws differently at each). Moves the eye switch earlier or later, the lens opening with it. Also set while 3D plays, with the 3D delay button or in the player's video settings."
 msgstr ""
 
+msgctxt "#30050"
+msgid "Dolby Vision lens tint"
+msgstr ""
+
+msgctxt "#30051"
+msgid "Lens tint: red (%)"
+msgstr ""
+
+msgctxt "#30052"
+msgid "Lens tint: green (%)"
+msgstr ""
+
+msgctxt "#30053"
+msgid "Lens tint: blue (%)"
+msgstr ""
+
+msgctxt "#30054"
+msgid "Makes up for the colour of the lenses while Dolby Vision is brightened for the glasses (3D with a Pi): how strong each colour of the picture is made, against the others, so raise the colour the lenses take away. Only the difference between the three counts; white keeps its brightness. 100 / 100 / 100: no tint. The defaults, 100 / 91 / 105, are for XPAND Vision X105-RF-X1 glasses, taken from the difference between a calibration made through a lens and one made without, on an LG OLED. Other glasses or TVs may want other values. Greyed out while a VESA board is the emitter."
+msgstr ""
+
+msgctxt "#30055"
+msgid "Lens transmission (%)"
+msgstr ""
+
+msgctxt "#30056"
+msgid "How much of the light an open lens lets through. Dolby Vision 3D with a Pi is brightened for this as well as for the time the lenses are shut: the lower, the brighter, up to the TV's peak. 40 is a usual figure for LCD shutter glasses (Hi-Shock lists 38 for its RF Pro); XPAND publishes none. 100: brightened for the shut time only. Greyed out while a VESA board is the emitter."
+msgstr ""

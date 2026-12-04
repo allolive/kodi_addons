@@ -92,6 +92,9 @@ def service(monkeypatch, tmp_path, guisettings=None, kodi_films=None, start=True
     monkeypatch.setattr(kodi.xbmc, "getInfoLabel", lambda label: k.fps)
     monkeypatch.setattr(kodi.xbmcvfs, "translatePath", k.path)
     monkeypatch.setattr(kodi.core, "read_sysfs", lambda path: None)
+    monkeypatch.setattr(kodi.core, "LENS_FILE", str(tmp_path / "run" / "lens"))
+    monkeypatch.setattr(kodi.core, "TINT_FILE", str(tmp_path / "run" / "tint"))
+    monkeypatch.setattr(kodi.core, "TRANSMISSION_FILE", str(tmp_path / "run" / "transmission"))
     Window.props = {}
     if not start:
         return kodi, None, k
@@ -426,3 +429,29 @@ def test_the_lens_window_under_the_driver_3d(monkeypatch, tmp_path):
     assert s._opening() == 5900
     s._keep_redraw_settings()
     assert written == {"lens_redraw_auto_us": 5700}
+
+
+def test_kodi_is_told_the_lens_window_of_the_3d_base_only(monkeypatch, tmp_path):
+    kodi, s, k = service(monkeypatch, tmp_path)
+    s.link = types.SimpleNamespace(in_3d=False, set_delay=lambda value: None,
+                                   state=lambda: {"kind": "pi"})
+    s.settings.lens_closed, s.settings.lens_redraw_manual = True, False
+    s.settings.lens_redraw_adjust_us, s.settings.lens_colour = -400, (100, 91, 105)
+    s.settings.lens_transmission = 40
+    lens, tint = tmp_path / "run" / "lens", tmp_path / "run" / "tint"
+    s._publish()                                     # the menu: no window, the tint stands
+    assert not lens.exists() and tint.read_text() == "1.000 0.910 1.050\n"
+    assert (tmp_path / "run" / "transmission").read_text() == "0.400\n"
+    state = ["on 23.976 95.904 1080p165hz 165 4 5601"]
+    monkeypatch.setattr(kodi.core, "read_sysfs",
+                        lambda path: state[0] if path == kodi.core.FS3D_STATE else None)
+    s._follow_3d()
+    s._publish()
+    assert lens.read_text() == "5300\n"
+    state[0] = "off"
+    s._follow_3d()
+    s._publish()
+    assert not lens.exists()
+    s.settings.lens_colour = (100, 100, 100)
+    s._publish()
+    assert not tint.exists()

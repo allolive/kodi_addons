@@ -50,6 +50,9 @@ class Settings:
         a = xbmcaddon.Addon()
         self.start_pause = a.getSettingNumber("start_pause")
         self.lens_closed = a.getSettingBool("lens_closed")
+        self.lens_transmission = a.getSettingInt("lens_transmission")
+        self.lens_colour = tuple(a.getSettingInt("lens_" + name)
+                                 for name in ("red", "green", "blue"))
         self.lens_redraw_adjust_us = a.getSettingInt("lens_redraw_adjust_us")
         self.lens_redraw_auto_us = a.getSettingInt("lens_redraw_auto_us")
         # before 0.1.12: a manual redraw time in us, made an adjustment on the next 3D film
@@ -58,6 +61,13 @@ class Settings:
 
 
 class Service(xbmc.Monitor):
+    # what Kodi was last told of the lenses; not yet said, so that the first
+    # tick takes away a file a service that died left
+    lens_written = -1                    # the lens window
+    tint_written = ""                    # the lens colour
+    transmission_written = ""            # how much an open lens lets through
+    tell_failed = False                  # said once
+
     def __init__(self):
         super().__init__()
         self.settings = Settings()
@@ -90,6 +100,19 @@ class Service(xbmc.Monitor):
     def onSettingsChanged(self):
         self.settings = Settings()
         self.link.set_opening()
+
+    def _kodi_window(self):
+        """The lens window Kodi is told: worked out from the 3D base the driver
+        runs on now, so never one of the menu's mode; None outside 3D."""
+        base = core.scan_picture_us(self.fs3d)
+        if base is None:
+            return None
+        s = self.settings
+        adjust = s.lens_redraw_adjust_us
+        if s.lens_redraw_manual:
+            adjust = core.snap(s.lens_redraw_us - base, core.ADJUST_STEP_US,
+                               core.ADJUST_MIN_US, core.ADJUST_MAX_US)
+        return core.opening(s.lens_closed, adjust, base)
 
     def _opening(self):
         """The lens window for the emitter, from the settings and the HDMI
@@ -287,6 +310,7 @@ class Service(xbmc.Monitor):
                 home.setProperty(name, value)
             self.labels = labels
         state = self.link.state()
+        self._tell_kodi(state.get("kind", ""))
         state["delays"] = self.delays
         state.update(delay=self.in_use, depth=self.depth, subtitledepth=self.subtitle_depth,
                      film=self.film is not None)
@@ -298,6 +322,31 @@ class Service(xbmc.Monitor):
             home.setProperty(KIND_PROPERTY, kind)    # the settings grey out what this emitter ignores
             self.published = state
 
+    def _tell_kodi(self, kind):
+        """The lens window and colour into the files Kodi reads, as they change."""
+        lens = core.lens_told(kind, self._kodi_window())
+        tint = core.tint_told(kind, *self.settings.lens_colour)
+        passes = core.transmission_told(kind, self.settings.lens_transmission)
+        failed = False
+        if passes != self.transmission_written:
+            if core.tell(passes, core.TRANSMISSION_FILE):
+                self.transmission_written = passes
+            else:
+                failed = True
+        if lens != self.lens_written:
+            if core.tell_lens(lens):
+                self.lens_written = lens
+            else:
+                failed = True
+        if tint != self.tint_written:
+            if core.tell(tint, core.TINT_FILE):
+                self.tint_written = tint
+            else:
+                failed = True
+        if failed and not self.tell_failed:
+            self.tell_failed = True
+            log("could not write what Kodi is told about the lenses")
+
     def run(self):
         log("started")
         self._apply_delay()
@@ -306,15 +355,21 @@ class Service(xbmc.Monitor):
             self._enter_film()
         self.booter.start()
         self.link.start()
-        while not self.waitForAbort(TICK_S):
-            if self.entered_3d.is_set():
-                self.entered_3d.clear()
-                self._start_hold()
-            self._follow_rate()
-            self._apply_delay()
-            self._follow_3d()
-            self._keep_redraw_settings()
-            self._publish()
+        try:
+            while not self.waitForAbort(TICK_S):
+                if self.entered_3d.is_set():
+                    self.entered_3d.clear()
+                    self._start_hold()
+                self._follow_rate()
+                self._apply_delay()
+                self._follow_3d()
+                self._keep_redraw_settings()
+                self._publish()
+        finally:
+            # first, and however the loop ends: without them Kodi leaves films as authored
+            core.tell_lens(None)
+            core.tell(None, core.TINT_FILE)
+            core.tell(None, core.TRANSMISSION_FILE)
         # a running hold sees the abort too and gives the film back
         self._leave_film()
         self.link.stop()

@@ -2,6 +2,8 @@
 alternately on every vsync; the kernel reports each one on
 /sys/class/video/fa_sync as "<vsync> <ns> <L|R|->"."""
 
+import os
+
 
 def parse_fa_sync(text):
     """/sys/class/video/fa_sync: (vsync, ns, eye) or None for "off"."""
@@ -18,6 +20,63 @@ def sync_line(vsync, ns, eye):
     """The board's sync message for one vsync: its number and time in
     microseconds, both mod 2^32."""
     return "S %d %d %s\n" % (vsync & 0xFFFFFFFF, (ns // 1000) & 0xFFFFFFFF, eye)
+
+
+# ---- the lens window, told to Kodi -------------------------------------------
+
+# how long into each eye's refresh its lens opens, in us, while an emitter is
+# connected: Kodi brightens Dolby Vision 3D by what the shut lenses take
+LENS_FILE = "/run/shutter3d/lens"
+
+
+def lens_told(kind, window_us):
+    """What Kodi is told for the emitter connected ("pi", "board" or ""): the
+    3D base's lens window with a Pi; None, so no boost, for any other emitter
+    or none, and outside 3D."""
+    return window_us if kind == "pi" else None
+
+
+def tell_lens(us, path=None):
+    """us into the lens file, written whole; None takes the file away. False
+    when it could not."""
+    return tell(None if us is None else "%d" % us, path or LENS_FILE)
+
+
+def tell(text, path):
+    try:
+        if text is None:
+            if os.path.exists(path):
+                os.remove(path)
+            return True
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".new", "w") as f:
+            f.write(text + "\n")
+        os.replace(path + ".new", path)
+        return True
+    except OSError:
+        return False
+
+
+TINT_FILE = "/run/shutter3d/tint"
+
+
+TRANSMISSION_FILE = "/run/shutter3d/transmission"
+
+
+def transmission_told(kind, percent):
+    """What Kodi is told about the light an open lens lets through, as a share;
+    None, so all of it, without a Pi or at 100 %."""
+    if kind != "pi" or not 0 < percent < 100:
+        return None
+    return "%.3f" % (percent / 100.0)
+
+
+def tint_told(kind, red, green, blue):
+    """What Kodi is told about the lenses' colour, as three gains; None, so no
+    tint, without a Pi or with all three alike."""
+    if kind != "pi" or red == green == blue:
+        return None
+    return "%.3f %.3f %.3f" % (red / 100.0, green / 100.0, blue / 100.0)
 
 
 # ---- the lens window ---------------------------------------------------------

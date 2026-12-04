@@ -28,6 +28,9 @@ shows the eyes alternately on a 2D display with game VRR:
 - For Bluetooth glasses: a Raspberry Pi Zero W, v1.1, and a micro-USB data
   cable from the box to the Pi's inner port (labelled USB, not PWR). Nothing
   to install on the Pi.
+- For Dolby Vision brightened for the glasses (below): a build that also has
+  `32-coreelec-3d_glasses_brightness`, and a TV that states its Dolby Vision
+  peak.
 - Or for a VESA emitter: a Pro Micro 5V (or Leonardo, Micro) with its
   firmware, and an emitter with a VESA stereo input. The firmware's
   [guide](https://github.com/allolive/promicro-vesa-stereo-firmware/blob/main/docs/GUIDE.md)
@@ -73,7 +76,8 @@ the screen shows parts of both eyes; only in the gap does it show one.
 
 - **On** (the default): both lenses stay closed for the redraw time at the
   start of each eye's frame, then the eye's lens opens until the next frame.
-  No crosstalk, but darker than the whole frame (about 2.4 ms open in
+  No crosstalk, but darker than the whole frame (Dolby Vision films are made
+  up for this, below) (about 2.4 ms open in
   10.4 ms at 95.9 Hz on a 120 Hz base, 4.7 ms on a 165 Hz one). The redraw
   time is the time the box takes to send a picture, from the base mode the
   driver's 3D runs on (its `fs3d_state`), rounded up to 100 µs (8000 µs at
@@ -88,6 +92,35 @@ the screen shows parts of both eyes; only in the gap does it show one.
 
 To move the window earlier or later, use the 3D glasses delay (below): it
 moves every eye switch, the window with it.
+
+## Dolby Vision brightness and lens tint (Bluetooth glasses)
+
+Each eye sees the picture for part of the time only. While a Dolby Vision film
+plays in this 3D, the yacer build brightens it by exactly that, up to the TV's
+own Dolby Vision peak. There is nothing to set. The add-on tells Kodi how long
+into each eye's frame the lens opens (`/run/shutter3d/lens`, in µs). At 23.976
+fps that is about 4.4 times on a 165 Hz base (5700 µs), 8.6 times on a 120 Hz
+one (8000 µs), and twice with *Close the lenses while the screen redraws* off.
+Where the lens is open too short a time, as at 29.97 and 30 fps on a 120 Hz
+base with the lenses closed while the screen redraws, the film plays as
+authored.
+
+An open lens is not clear glass either: *Lens transmission* (40 % by default,
+a usual figure for LCD shutter glasses) brightens for what it holds back too,
+so at 23.976 fps on a 165 Hz base about 11 times, as far as the TV's peak and
+its limit on large bright areas allow. 100 % leaves it out.
+
+*Settings → Dolby Vision lens tint* makes up for the colour of the lenses, as a
+red, green and blue balance (`/run/shutter3d/tint`) that goes into the picture
+with the brightness, so only where the film is brightened. Only the difference
+between the three counts, and white keeps its brightness; 100 / 100 / 100 is no
+tint. The defaults, 100 / 91 / 105, are for XPAND Vision X105-RF-X1 glasses,
+from the difference between a calibration made through a lens and one made
+without on an LG OLED. Set your own for other glasses or TVs. A change takes
+effect when the settings are saved.
+
+A VESA emitter sets the lens timing itself and does not say what it is, so with
+one there is no brightening and no tint.
 
 ## The screen
 

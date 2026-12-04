@@ -81,6 +81,44 @@
           <control type="edit" format="integer"/>
         </setting>
       </group>
+      <group id="3" label="30050">
+        <setting id="lens_transmission" type="integer" label="30055" help="30056">
+          <level>0</level>
+          <default>40</default>
+          <constraints><minimum>20</minimum><step>1</step><maximum>100</maximum></constraints>
+          <dependencies>
+            <dependency type="enable"><condition on="property" name="InfoBool">!String.IsEqual(Window(Home).Property(service.shutter3d.allolive.kind),board)</condition></dependency>
+          </dependencies>
+          <control type="slider" format="integer"><popup>false</popup></control>
+        </setting>
+        <setting id="lens_red" type="integer" label="30051" help="30054">
+          <level>0</level>
+          <default>100</default>
+          <constraints><minimum>80</minimum><step>1</step><maximum>120</maximum></constraints>
+          <dependencies>
+            <dependency type="enable"><condition on="property" name="InfoBool">!String.IsEqual(Window(Home).Property(service.shutter3d.allolive.kind),board)</condition></dependency>
+          </dependencies>
+          <control type="slider" format="integer"><popup>false</popup></control>
+        </setting>
+        <setting id="lens_green" type="integer" label="30052" help="30054">
+          <level>0</level>
+          <default>91</default>
+          <constraints><minimum>80</minimum><step>1</step><maximum>120</maximum></constraints>
+          <dependencies>
+            <dependency type="enable"><condition on="property" name="InfoBool">!String.IsEqual(Window(Home).Property(service.shutter3d.allolive.kind),board)</condition></dependency>
+          </dependencies>
+          <control type="slider" format="integer"><popup>false</popup></control>
+        </setting>
+        <setting id="lens_blue" type="integer" label="30053" help="30054">
+          <level>0</level>
+          <default>105</default>
+          <constraints><minimum>80</minimum><step>1</step><maximum>120</maximum></constraints>
+          <dependencies>
+            <dependency type="enable"><condition on="property" name="InfoBool">!String.IsEqual(Window(Home).Property(service.shutter3d.allolive.kind),board)</condition></dependency>
+          </dependencies>
+          <control type="slider" format="integer"><popup>false</popup></control>
+        </setting>
+      </group>
     </category>
   </section>
 </settings>
