@@ -1,15 +1,11 @@
 # Kodi Media Center language file
-# Addon Name: Active 3D for VRR displays (allolive)
+# Addon Name: Active 3D for VRR displays
 # Addon id: service.shutter3d.allolive
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Language: en_GB\n"
-
-msgctxt "#30000"
-msgid "General"
-msgstr ""
 
 msgctxt "#30010"
 msgid "Glasses"
@@ -20,11 +16,11 @@ msgid "Pause at the start of 3D (seconds)"
 msgstr ""
 
 msgctxt "#30016"
-msgid "Holds the picture this long when a 3D film starts, so the glasses can sync with the emitter before the film moves on. 0 = off."
+msgid "Pauses briefly when a 3D film starts, so the glasses can sync before the film begins. 0 turns the pause off."
 msgstr ""
 
 msgctxt "#30020"
-msgid "Lens opening"
+msgid "Lens timing"
 msgstr ""
 
 msgctxt "#30021"
@@ -32,7 +28,7 @@ msgid "Close the lenses while the screen redraws"
 msgstr ""
 
 msgctxt "#30022"
-msgid "Bluetooth glasses through the Pi. At the start of each eye's frame the screen is still being redrawn with the new picture. On: both lenses stay closed for that time, then the eye's lens opens until the next frame; no crosstalk, but darker. Off: each lens is open its whole frame, brightest, with some crosstalk. Either way the 3D glasses delay (while 3D plays) moves the eye switch earlier or later. Greyed out while a VESA board is the emitter: its emitter sets the lens timing itself."
+msgid "On: both lenses stay closed while the TV draws each new picture. No ghosting, but darker.\n\nOff: brighter, with some ghosting.\n\nBluetooth glasses only."
 msgstr ""
 
 msgctxt "#30023"
@@ -52,11 +48,11 @@ msgid "Redraw time adjustment"
 msgstr ""
 
 msgctxt "#30028"
-msgid "Both lenses stay closed at the start of each eye's frame for the time the box takes to send the picture in the display mode in use, rounded up to 100 µs (8000 µs at 1080p 120 Hz, 5700 µs at 165 Hz), plus this. 0: the lens opens as soon as the picture is sent. More if a faint copy of the other eye remains, less for a brighter picture. It holds on any display mode."
+msgid "Fine-tunes how long the lenses stay closed. Raise it if you still see a faint double image. Lower it for a brighter picture.\n\nDefault: 0 µs."
 msgstr ""
 
 msgctxt "#30029"
-msgid "Whole frame: the VESA emitter sets the lens timing"
+msgid "The VESA emitter controls the lens timing"
 msgstr ""
 
 msgctxt "#30030"
@@ -64,11 +60,11 @@ msgid "3D glasses delay…"
 msgstr ""
 
 msgctxt "#30031"
-msgid "When the glasses switch eyes, for each film rate (the screen draws differently at each). Moves the eye switch earlier or later, the lens opening with it. Also set while 3D plays, with the 3D delay button or in the player's video settings."
+msgid "Shifts the moment the glasses switch eyes. Each frame rate has its own value."
 msgstr ""
 
 msgctxt "#30050"
-msgid "Dolby Vision lens tint"
+msgid "Lens tint"
 msgstr ""
 
 msgctxt "#30051"
@@ -84,7 +80,7 @@ msgid "Lens tint: blue (%)"
 msgstr ""
 
 msgctxt "#30054"
-msgid "Makes up for the colour of the lenses while Dolby Vision is brightened for the glasses (3D with a Pi): how strong each colour of the picture is made, against the others, so raise the colour the lenses take away. Only the difference between the three counts; white keeps its brightness. 100 / 100 / 100: no tint. The defaults, 100 / 91 / 105, are for XPAND Vision X105-RF-X1 glasses, taken from the difference between a calibration made through a lens and one made without, on an LG OLED. Other glasses or TVs may want other values. Greyed out while a VESA board is the emitter."
+msgid "Corrects the color cast of the glasses in boosted films. Raise a color that looks weak, or lower one that looks too strong. 100 % on all three means no correction.\n\nDefaults (XPAND Vision X105-RF-X1 glasses):\nRed 100 %\nGreen 91 %\nBlue 105 %"
 msgstr ""
 
 msgctxt "#30055"
@@ -92,5 +88,41 @@ msgid "Lens transmission (%)"
 msgstr ""
 
 msgctxt "#30056"
-msgid "How much of the light an open lens lets through. Dolby Vision 3D with a Pi is brightened for this as well as for the time the lenses are shut: the lower, the brighter, up to the TV's peak. 40 is a usual figure for LCD shutter glasses (Hi-Shock lists 38 for its RF Pro); XPAND publishes none. 100: brightened for the shut time only. Greyed out while a VESA board is the emitter."
+msgid "How much light passes through an open lens. A lower value makes the picture brighter, up to the TV's limit.\n\nDefault: 40 %."
+msgstr ""
+
+msgctxt "#30057"
+msgid "Brightness"
+msgstr ""
+
+msgctxt "#30058"
+msgid "Play SDR 3D films in HDR"
+msgstr ""
+
+msgctxt "#30059"
+msgid "Sends SDR 3D films, including 3D Blu-ray, to the TV in HDR so they can be brighter. Menus and subtitles are not brightened. Takes effect with the next film.\n\nThe TV uses its HDR game mode: calibrate that mode with gamma 2.4.\n\nDefault: On."
+msgstr ""
+
+msgctxt "#30070"
+msgid "3D"
+msgstr ""
+
+msgctxt "#30071"
+msgid "Picture"
+msgstr ""
+
+msgctxt "#30072"
+msgid "Settings and maintenance"
+msgstr ""
+
+msgctxt "#30073"
+msgid "Boost brightness"
+msgstr ""
+
+msgctxt "#30074"
+msgid "Makes the picture brighter to replace the light the glasses block. Works with Dolby Vision and with SDR films played in HDR, not yet with HDR10 or HLG.\n\nOff: SDR films play in SDR. Dolby Vision keeps only the lens tint.\n\nDefault: On."
+msgstr ""
+
+msgctxt "#30077"
+msgid "Crosstalk"
 msgstr ""

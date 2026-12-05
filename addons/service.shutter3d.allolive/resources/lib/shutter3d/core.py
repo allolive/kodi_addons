@@ -71,6 +71,63 @@ def transmission_told(kind, percent):
     return "%.3f" % (percent / 100.0)
 
 
+SDR_FILE = "/run/shutter3d/sdr_hdr"
+
+
+def sdr_told(kind, on):
+    """What Kodi is told about SDR 3D films: "1" to send them as HDR with a Pi;
+    None, so SDR stays SDR, otherwise."""
+    return "1" if kind == "pi" and on else None
+
+
+# ---- the boost: its switch told to Kodi, its numbers told back -------------------
+
+BOOST_FILE = "/run/shutter3d/boost"
+# Kodi's: there once it starts on a system that takes the switch
+BOOST_TAKEN_FILE = "/run/shutter3d/kodi_boost"
+# Kodi's: the numbers of the last boost it worked out, one "name value" a line
+BOOST_STATUS_FILE = "/run/shutter3d/boost_status"
+
+
+def boost_told(kind, on):
+    """What Kodi is told about the boost: "0" with a Pi and the boost off; None, so
+    brightened, otherwise."""
+    return "0" if kind == "pi" and not on else None
+
+
+def boost_taken():
+    """Whether this system's Kodi takes the boost switch."""
+    return os.path.exists(BOOST_TAKEN_FILE)
+
+
+def parse_boost_status(text):
+    """Kodi's numbers of a boost: {"film": "dv" or "sdr", name: value}, or None."""
+    found = {}
+    for line in (text or "").splitlines():
+        name, _, value = line.partition(" ")
+        if name == "film":
+            found[name] = value
+            continue
+        try:
+            found[name] = float(value)
+        except ValueError:
+            return None
+    needed: tuple[str, ...] = ("open", "open_us", "transmission", "calculated", "boost", "multiplier", "peak")
+    if found.get("film") == "sdr":
+        needed += ("cap", "used")
+    elif found.get("film") != "dv":
+        return None
+    return found if all(name in found for name in needed) else None
+
+
+def read_text(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read(4096)
+    except (OSError, UnicodeError):
+        return ""
+
+
 def tint_told(kind, red, green, blue):
     """What Kodi is told about the lenses' colour, as three gains; None, so no
     tint, without a Pi or with all three alike."""
@@ -185,6 +242,12 @@ def opening(closed, adjust_us, picture=None):
     return max(0, (picture or PICTURE_US_1080P120) + adjust_us)
 
 
+def open_estimate_us(fps, closed, adjust_us, picture=None):
+    """How long each eye's lens is open in each of its refreshes, in a film at fps:
+    the frame less what opening() takes of it."""
+    return max(0, int(round(1e9 / display_mhz(fps) - opening(closed, adjust_us, picture))))
+
+
 def snap(us, step, lo, hi):
     """us on a setting's steps, inside its range."""
     return max(lo, min(hi, int(round(us / float(step))) * step))
@@ -201,6 +264,14 @@ ADJUST_MIN_US, ADJUST_MAX_US, ADJUST_STEP_US = -3000, 8000, 100
 DELAY_MIN_US, DELAY_MAX_US, DELAY_STEP_US = -21000, 21000, 100
 FILM_RATES = (23.976, 24.0, 25.0, 29.97, 30.0)     # 3D film rates, a test pattern each
 OTHER_RATES = (50.0, 59.94, 60.0)
+
+
+def delay_key(delays, rate):
+    """The rate whose delay a film at `rate` ("47.952") uses: its own if kept, else the
+    nearest rate a delay is set for."""
+    if rate in delays:
+        return rate
+    return rate_name(min(FILM_RATES + OTHER_RATES, key=lambda r: abs(r - float(rate))))
 
 
 def rate_name(fps):
@@ -243,10 +314,6 @@ def clamp_delay(us):
     return snap(us, DELAY_STEP_US, DELAY_MIN_US, DELAY_MAX_US)
 
 
-def delay_label(us):
-    return "%d µs" % us
-
-
 # ---- the picture's and the subtitles' depth per film -----------------------------
 
 DEPTH_MAX = 20                  # px either way, as Kodi had it
@@ -264,7 +331,7 @@ def depth_label(px):
 
 
 # The slider dialog asks the service for a value: set_<what>_<value>
-SLIDERS = ("delay", "depth", "subtitledepth")
+SLIDERS = ("depth", "subtitledepth")
 
 
 def set_message(what, value):

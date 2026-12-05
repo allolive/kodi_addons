@@ -1,10 +1,10 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: allolive <160342668+allolive@users.noreply.github.com>
 Date: Fri, 16 Oct 2026 11:00:00 -0400
-Subject: [PATCH 18/32] video select dialog: 3D depth button
+Subject: [PATCH 18/35] video select dialog: 3D depth button
 
-A 3D depth button next to 3D delay in the video stream select dialog,
-while 3D plays frame-sequentially (as 3D delay): it shows the film's
+A 3D depth button in the video stream select dialog, while 3D plays
+frame-sequentially: it shows the film's
 depth (service.shutter3d.allolive's .depth) and opens the add-on's
 slider, the picture moving as the slider does.
 ---
@@ -12,12 +12,12 @@ slider, the picture moving as the slider does.
  1 file changed, 6 insertions(+)
 
 diff --git a/xml/Includes_DialogSelect.xml b/xml/Includes_DialogSelect.xml
-index 9488d7f..0ae826b 100644
+index d50070a..3b3d53d 100644
 --- a/xml/Includes_DialogSelect.xml
 +++ b/xml/Includes_DialogSelect.xml
-@@ -402,6 +402,12 @@
- 					<param name="onclick" value="RunScript(service.shutter3d.allolive,slider,delay)" />
- 					<param name="visible" value="String.IsEqual(System.StereoscopicMode,8) + String.IsEqual(Window(Home).Property(service.shutter3d.allolive.active),true)" />
+@@ -396,6 +396,12 @@
+ 					<param name="id" value="8" />
+ 					<param name="label" value="" />
  				</include>
 +				<include content="DefaultDialogButton">
 +					<param name="id" value="70099" />

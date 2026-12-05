@@ -5,18 +5,17 @@ Kodi's own 3D modes switch the output; this follows. The service owns the
 emitter; the screen (default.py) asks it through NotifyAll and reads its state
 from a Home window property (ids.py).
 
-The service also keeps the three values set while 3D plays, which the skin's
-buttons open a slider for (default.py slider):
-- the 3D glasses delay. The screen's drawing time takes a different share of
-  the frame at each rate, so it keeps one value for each film rate: the rate's
-  value is put in use when 3D starts at that rate (a rate not tuned yet keeps
-  the value in use), and what the slider is moved to is kept for the rate.
-  Out of 3D the slider moves the value in use;
-- the picture's 3D depth of each film, given to the driver
-  (/sys/module/aml_media/parameters/fa_depth), which moves the eyes apart;
-- the subtitles' 3D depth of each film, given to Kodi, which adds it to the
+The service also keeps:
+- the 3D glasses delay of each film rate. The screen's drawing time takes a
+  different share of the frame at each rate: the rate's own is put in use when
+  3D starts at that rate; the screen and the test pattern set it;
+- for the skin's buttons, which open sliders while 3D plays (default.py
+  slider): the picture's 3D depth of each film, given to the driver
+  (/sys/module/aml_media/parameters/fa_depth), which moves the eyes apart, and
+  the subtitles' 3D depth of each film, given to Kodi, which adds it to the
   subtitles' own depth.
-The depths are kept per film (films.py) when it stops, and are 0 between films."""
+The depths are kept per film (films.py) when it stops, and are 0 between films.
+"""
 
 import json
 import os
@@ -30,15 +29,15 @@ import xbmcgui
 import xbmcvfs
 
 from . import board, core, films, pi
-from .ids import (ACTIVE_PROPERTY, ADDON, ADDON_ID, DELAY_PROPERTY, DELAY_SETTING, DEPTH_PROPERTY,
+from .ids import (ACTIVE_PROPERTY, ADDON, ADDON_ID, BOOST_KEPT_FILE, DELAY_SETTING, DEPTH_PROPERTY,
                   FA_DEPTH, FILMS_FILE, GUISETTINGS, GUISETTINGS_COPIES, HOME, KIND_PROPERTY,
-                  KODI_FILMS, STATE_PROPERTY, SUBTITLE_DEPTH_PROPERTY, SUBTITLE_DEPTH_SETTING, rpc)
+                  KODI_FILMS, NOBOOST_PROPERTY, STATE_PROPERTY, SUBTITLE_DEPTH_PROPERTY, SUBTITLE_DEPTH_SETTING, rpc)
 
 TICK_S = 0.25                    # how soon the 3D state is seen
 START_WAIT_S = 5.0               # a hold waits this long for the film to be playing
 RATES = core.FILM_RATES + core.OTHER_RATES
 DELAYS_FILE = "special://profile/addon_data/%s/delays.json" % ADDON_ID
-LAST = "last"                    # delays.json: the value in use, beside the film rates'
+LAST = "last"                    # delays.json before 0.1.31: a delay beside the film rates'
 
 
 def log(msg, level=xbmc.LOGINFO):
@@ -51,6 +50,8 @@ class Settings:
         self.start_pause = a.getSettingNumber("start_pause")
         self.lens_closed = a.getSettingBool("lens_closed")
         self.lens_transmission = a.getSettingInt("lens_transmission")
+        self.sdr_as_hdr = a.getSettingBool("sdr_as_hdr")
+        self.boost = a.getSettingBool("boost_enabled")
         self.lens_colour = tuple(a.getSettingInt("lens_" + name)
                                  for name in ("red", "green", "blue"))
         self.lens_redraw_adjust_us = a.getSettingInt("lens_redraw_adjust_us")
@@ -65,7 +66,11 @@ class Service(xbmc.Monitor):
     # tick takes away a file a service that died left
     lens_written = -1                    # the lens window
     tint_written = ""                    # the lens colour
+    sdr_written = ""                     # whether SDR 3D goes out as HDR
     transmission_written = ""            # how much an open lens lets through
+    boost_written = ""                   # the boost switch
+    boost_kept = ""                      # Kodi's numbers of the last boost, as kept
+    noboost_said = None                  # whether the settings were told there is no switch
     tell_failed = False                  # said once
 
     def __init__(self):
@@ -82,10 +87,9 @@ class Service(xbmc.Monitor):
         self.item_rate = None                    # the playing item's film rate, once known
         self.rate_seen = None                    # what Kodi said it was on the last tick
         self.rate = None                         # the film rate of the 3D playing, once known
-        self.delays, self.in_use = load_delays() # film rate -> delay; the delay in use
-        if self.in_use is None:                  # the first start: Kodi's, where it kept one
-            self.in_use = kodi_delay()
-            save_delays(self.delays, self.in_use)
+        self.delays = film_rate_delays()         # film rate -> delay, one for every rate
+        # the emitter's until a 3D film's rate is known; then that rate's
+        self.in_use = self.delays[core.rate_name(core.FILM_RATES[0])]
         self.fs3d = None                         # the driver's 3D, while it plays (core.parse_fs3d_state)
         self.films = films.Store(xbmcvfs.translatePath(FILMS_FILE),
                                  [xbmcvfs.translatePath(p) for p in KODI_FILMS], log)
@@ -161,36 +165,25 @@ class Service(xbmc.Monitor):
             self._set(*chosen)
         elif method == "Other.lens":                     # the tuning panel changed them
             self.onSettingsChanged()
-        elif method == "Other.test_off":
-            self.link.test(0.0)
-        elif method.startswith("Other.test_") and method[11:].isdigit():
-            self.link.test(int(method[11:]) / 1000.0)    # test_<mHz>
         else:
             return
         self._publish()                                  # the screen sees it at once
 
     def _set_rate_delay(self, rate, us):
-        """A delay for a film rate, from the settings or the tuning panel: kept,
+        """A delay for a film rate, from the screen or the tuning panel: kept,
         and in use at once if 3D plays at that rate."""
         us = core.clamp_delay(us)
         self.delays[rate] = us
-        if self.rate == rate:
+        if self.rate is not None and core.delay_key(self.delays, self.rate) == rate:
             self.in_use = us
-        save_delays(self.delays, self.in_use)
+        save_delays(self.delays)
         log("%s fps: 3D glasses delay set to %d us" % (rate, us))
         self._apply_delay()
 
     def _set(self, what, value):
-        """A slider's step (default.py slider): in use at once. The delay is kept for
-        the film rate playing in 3D; out of 3D it is the value in use. The depths are
-        the film's, kept when it stops; without a film they stay 0."""
-        if what == "delay":
-            self.in_use = core.clamp_delay(value)
-            if self.rate is not None:
-                self.delays[self.rate] = self.in_use
-            save_delays(self.delays, self.in_use)
-            self._apply_delay()
-        elif self.film is not None:
+        """A slider's step (default.py slider): in use at once. The depths are the
+        film's, kept when it stops; without a film they stay 0."""
+        if self.film is not None:
             if what == "depth":
                 self.depth = core.clamp_depth(value)
             else:
@@ -272,9 +265,8 @@ class Service(xbmc.Monitor):
             self.link.set_delay(sent)
 
     def _follow_rate(self):
-        """On 3D, put the film rate's delay in use (a rate not tuned yet keeps the
-        one in use, kept for it). The rate is read once per item, when Kodi gives
-        the same one twice in a row: it can start at 0, and be replaced by a
+        """On 3D, put the film rate's delay in use. The rate is read once per item, when
+        Kodi gives the same one twice in a row: it can start at 0, and be replaced by a
         measured one during the film."""
         if not self.link.in_3d:
             self.rate = None
@@ -288,20 +280,16 @@ class Service(xbmc.Monitor):
                 return
             self.item_rate = rate
         rate = self.item_rate
-        if rate in self.delays:
-            self.in_use = self.delays[rate]
-            log("%s fps: 3D glasses delay %d us" % (rate, self.in_use))
-        else:
-            self.delays[rate] = self.in_use      # its first time: the delay in use
-        save_delays(self.delays, self.in_use)
+        key = core.delay_key(self.delays, rate)
+        self.in_use = self.delays[key]
+        log("%s fps: 3D glasses delay %d us" % (rate, self.in_use))
         self.rate = rate
 
     def _follow_3d(self):
         self.fs3d = core.parse_fs3d_state(core.read_sysfs(core.FS3D_STATE))
 
     def _publish(self):
-        labels = {DELAY_PROPERTY: core.delay_label(self.in_use),
-                  DEPTH_PROPERTY: core.depth_label(self.depth),
+        labels = {DEPTH_PROPERTY: core.depth_label(self.depth),
                   SUBTITLE_DEPTH_PROPERTY: core.depth_label(self.subtitle_depth),
                   ACTIVE_PROPERTY: "true" if self.fs3d else ""}
         if labels != self.labels:
@@ -311,6 +299,7 @@ class Service(xbmc.Monitor):
             self.labels = labels
         state = self.link.state()
         self._tell_kodi(state.get("kind", ""))
+        self._keep_boost()
         state["delays"] = self.delays
         state.update(delay=self.in_use, depth=self.depth, subtitledepth=self.subtitle_depth,
                      film=self.film is not None)
@@ -327,7 +316,19 @@ class Service(xbmc.Monitor):
         lens = core.lens_told(kind, self._kodi_window())
         tint = core.tint_told(kind, *self.settings.lens_colour)
         passes = core.transmission_told(kind, self.settings.lens_transmission)
+        sdr = core.sdr_told(kind, self.settings.sdr_as_hdr)
+        boost = core.boost_told(kind, self.settings.boost)
         failed = False
+        if boost != self.boost_written:
+            if core.tell(boost, core.BOOST_FILE):
+                self.boost_written = boost
+            else:
+                failed = True
+        if sdr != self.sdr_written:
+            if core.tell(sdr, core.SDR_FILE):
+                self.sdr_written = sdr
+            else:
+                failed = True
         if passes != self.transmission_written:
             if core.tell(passes, core.TRANSMISSION_FILE):
                 self.transmission_written = passes
@@ -346,6 +347,18 @@ class Service(xbmc.Monitor):
         if failed and not self.tell_failed:
             self.tell_failed = True
             log("could not write what Kodi is told about the lenses")
+
+    def _keep_boost(self):
+        """Kodi's numbers of the last boost into the add-on's own file, and the settings
+        told when this system has no boost switch."""
+        none = "" if core.boost_taken() else "true"
+        if none != self.noboost_said:
+            xbmcgui.Window(HOME).setProperty(NOBOOST_PROPERTY, none)
+            self.noboost_said = none
+        text = core.read_text(core.BOOST_STATUS_FILE)
+        if text != self.boost_kept and core.parse_boost_status(text):
+            if core.tell(text.rstrip("\n"), xbmcvfs.translatePath(BOOST_KEPT_FILE)):
+                self.boost_kept = text
 
     def run(self):
         log("started")
@@ -370,12 +383,14 @@ class Service(xbmc.Monitor):
             core.tell_lens(None)
             core.tell(None, core.TINT_FILE)
             core.tell(None, core.TRANSMISSION_FILE)
+            core.tell(None, core.SDR_FILE)
+            core.tell(None, core.BOOST_FILE)
         # a running hold sees the abort too and gives the film back
         self._leave_film()
         self.link.stop()
         self.booter.stop()
-        for name in (STATE_PROPERTY, KIND_PROPERTY, DELAY_PROPERTY, DEPTH_PROPERTY,
-                     SUBTITLE_DEPTH_PROPERTY, ACTIVE_PROPERTY):
+        for name in (STATE_PROPERTY, KIND_PROPERTY, DEPTH_PROPERTY,
+                     SUBTITLE_DEPTH_PROPERTY, ACTIVE_PROPERTY, NOBOOST_PROPERTY):
             xbmcgui.Window(HOME).clearProperty(name)
         log("stopped")
 
@@ -394,7 +409,7 @@ def film_rate(label):
 
 
 def load_delays():
-    """(film rate -> delay, the delay in use or None before it was kept)."""
+    """(film rate -> delay, the one delay kept beside them before 0.1.31 or None)."""
     try:
         with open(xbmcvfs.translatePath(DELAYS_FILE)) as f:
             delays = json.load(f)
@@ -404,16 +419,29 @@ def load_delays():
         return {}, None
     delays = {k: v for k, v in delays.items()
               if isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool)}
-    in_use = delays.pop(LAST, None)
-    return delays, None if in_use is None else core.clamp_delay(in_use)
+    last = delays.pop(LAST, None)
+    return delays, None if last is None else core.clamp_delay(last)
 
 
-def save_delays(delays, in_use):
+def film_rate_delays():
+    """The delay of every film rate. A rate without its own takes the one delay kept
+    before 0.1.31, else the one Kodi kept (0 without one), so nothing changes in effect."""
+    delays, last = load_delays()
+    missing = [name for name in map(core.rate_name, RATES) if name not in delays]
+    if missing:
+        base = kodi_delay() if last is None else last
+        delays.update((name, base) for name in missing)
+    if missing or last is not None:
+        save_delays(delays)
+    return delays
+
+
+def save_delays(delays):
     path = xbmcvfs.translatePath(DELAYS_FILE)
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path + ".new", "w") as f:
-            json.dump(dict(delays, **{LAST: in_use}), f, sort_keys=True)
+            json.dump(delays, f, sort_keys=True)
         os.replace(path + ".new", path)
     except OSError as e:
         log("could not save the delays per frame rate: %s" % e, xbmc.LOGWARNING)

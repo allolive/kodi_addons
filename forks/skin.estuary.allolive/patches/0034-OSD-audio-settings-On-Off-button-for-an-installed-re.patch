@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: allolive <160342668+allolive@users.noreply.github.com>
 Date: Tue, 1 Dec 2026 21:37:31 -0500
-Subject: [PATCH] OSD audio settings: On/Off button for an installed renderer
- add-on
+Subject: [PATCH 34/35] OSD audio settings: On/Off button for an installed
+ renderer add-on
 
 During playback the audio settings dialog (osdaudiosettings) has a
 button under Close that reads "<add-on>: On" or "<add-on>: Off", live
@@ -20,10 +20,10 @@ Signed-off-by: allolive <160342668+allolive@users.noreply.github.com>
  2 files changed, 10 insertions(+)
 
 diff --git a/xml/DialogSettings.xml b/xml/DialogSettings.xml
-index 3241e9e..228b9dd 100644
+index d086206..525d5c1 100644
 --- a/xml/DialogSettings.xml
 +++ b/xml/DialogSettings.xml
-@@ -96,6 +96,12 @@
+@@ -90,6 +90,12 @@
  					<param name="onclick" value="RunScript(service.shutter3d.allolive,slider,subtitledepth)" />
  					<param name="visible" value="Window.IsActive(osdsubtitlesettings) + Player.HasVideo + !String.IsEqual(System.StereoscopicMode,0) + !String.IsEqual(System.StereoscopicMode,9) + !String.IsEmpty(Window(Home).Property(service.shutter3d.allolive.subtitledepth))" />
  				</include>
@@ -37,7 +37,7 @@ index 3241e9e..228b9dd 100644
  			<control type="scrollbar" id="60">
  				<left>1189</left>
 diff --git a/xml/Variables.xml b/xml/Variables.xml
-index 721872e..59a12c6 100644
+index 721872e..b5fa72b 100644
 --- a/xml/Variables.xml
 +++ b/xml/Variables.xml
 @@ -1,5 +1,9 @@
@@ -50,6 +50,3 @@ index 721872e..59a12c6 100644
  	<variable name="PpiVideoTypeVar">
  		<value condition="String.IsEqual(VideoPlayer.HdrType,dolbyvision)">Dolby Vision $VAR[DVProfileELVar]</value>
  		<value condition="String.IsEqual(VideoPlayer.HdrType,hdr10plus)">HDR10+</value>
--- 
-2.43.0
-

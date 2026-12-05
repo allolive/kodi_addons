@@ -1,4 +1,4 @@
-# Library Audit (allolive)
+# Library Audit
 
 Kodi script (Programs → Add-ons) that cleans a video library: **duplicate movies** and **video files the library does not know**. Everything goes through Kodi (JSON-RPC, `xbmcvfs`), so it works on NFS/SMB sources as well as local ones.
 

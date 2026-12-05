@@ -2,7 +2,8 @@
 # Makes the add-on's test patterns, crosstalk-<fps>.3D.SBS.mkv for 23.976, 24,
 # 25, 29.97 and 30 fps: 10 minutes of side by side 3D each, which the box runs
 # at four times the rate (95.9, 96, 100, 119.9 and 120 Hz) as it does a film.
-# Each eye is drawn at 1920x1080 and squeezed into its half. A white bar
+# Full side by side, 3840x1080: the box runs frame-sequential 3D only for a
+# whole 1080p picture an eye (level 5.1: its decoder takes no higher). A white bar
 # bounces between the edges of the screen, 18 px a frame (one crossing every
 # 104 frames), the two eyes' bars going opposite ways, with each eye's name
 # and the rate where the other eye has none.
@@ -11,7 +12,7 @@
 set -eu
 font=$(fc-match -f '%{file}' 'DejaVu Sans:bold')
 eye() { # <bar x> <label> <label x> <label y>
-  printf "overlay=x='%s':y=0:eval=frame:shortest=1,drawtext=fontfile=%s:text='%s':fontcolor=white:fontsize=90:x=%s:y=%s,scale=960:1080:flags=neighbor" \
+  printf "overlay=x='%s':y=0:eval=frame:shortest=1,drawtext=fontfile=%s:text='%s':fontcolor=white:fontsize=90:x=%s:y=%s,setsar=1" \
     "$1" "$font" "$2" "$3" "$4"
 }
 pattern() { # <fps> <rate>
@@ -22,7 +23,7 @@ pattern() { # <fps> <rate>
       [k1][b1]$(eye '18*(104-abs(mod(n\,208)-104))' "LEFT EYE  $1" 120 120)[l];
       [k2][b2]$(eye '1872-18*(104-abs(mod(n\,208)-104))' "RIGHT EYE  $1" 'w-tw-120' 'h-th-160')[r];
       [l][r]hstack,format=yuv420p" \
-    -c:v libx264 -preset veryslow -tune animation -crf 20 -g 2400 \
+    -c:v libx264 -preset veryslow -tune animation -crf 20 -g 2400 -refs 4 -level:v 5.1 \
     -metadata:s:v:0 stereo_mode=left_right -metadata title="Shutter 3D crosstalk pattern $1 fps" \
     "$dir/crosstalk-$1.3D.SBS.mkv"
 }

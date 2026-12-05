@@ -1,32 +1,26 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: allolive <160342668+allolive@users.noreply.github.com>
 Date: Mon, 23 Nov 2026 11:59:25 -0500
-Subject: [PATCH 32/32] 3D: the add-on's slider, and its buttons in the video
- and subtitle settings
+Subject: [PATCH 32/35] 3D: the add-on's slider, and its subtitle depth button
 
-The 3D glasses delay and the subtitles' 3D depth were rows in Kodi's
-player video and subtitle settings; with Kodi's 3D settings stock they
-are kept by service.shutter3d.allolive. A skin cannot add a row to a Kodi
-settings list, so the two dialogs get a button each in their button
-column, at the same moments the rows showed:
+The subtitles' 3D depth was a row in Kodi's player subtitle settings;
+with Kodi's 3D settings stock it is kept by service.shutter3d.allolive.
+A skin cannot add a row to a Kodi settings list, so that dialog gets a
+button in its button column, at the moments the row showed: while a video
+plays in any 3D mode, with the add-on running.
 
-- 3D delay in the video settings while 3D plays frame-sequentially
-  (Hardware based, with the add-on's .active property);
-- 3D subtitle depth in the subtitle settings while a video plays in any 3D
-  mode, as the row did, with the add-on running.
-
-Both open the add-on's slider (RunScript(service.shutter3d.allolive,
-slider,...)), drawn by the new script-shutter3d-slider.xml as
-DialogSlider.xml, the audio offset's popup, with its ids. The settings
-dialog, the select dialogs, the video OSD and the seek bar make way for
-it as they do for Kodi's slider popup.
+It opens the add-on's slider (RunScript(service.shutter3d.allolive,
+slider,...)), as the 3D depth button does, drawn by the new
+script-shutter3d-slider.xml as DialogSlider.xml, the audio offset's popup,
+with its ids. The settings dialog, the select dialogs, the video OSD and
+the seek bar make way for it as they do for Kodi's slider popup.
 ---
  xml/DialogSeekBar.xml           |   2 +-
  xml/DialogSelect.xml            |   2 +-
- xml/DialogSettings.xml          |  16 ++++-
+ xml/DialogSettings.xml          |  10 ++-
  xml/VideoOSD.xml                |   2 +-
  xml/script-shutter3d-slider.xml | 106 ++++++++++++++++++++++++++++++++
- 5 files changed, 123 insertions(+), 5 deletions(-)
+ 5 files changed, 117 insertions(+), 5 deletions(-)
  create mode 100644 xml/script-shutter3d-slider.xml
 
 diff --git a/xml/DialogSeekBar.xml b/xml/DialogSeekBar.xml
@@ -56,7 +50,7 @@ index f02251f..b0b3ec0 100644
  			<include condition="Window.IsActive(dialogselectvideo)">VideoDialogSelectVideoLayout</include>
  			<include condition="Window.IsActive(dialogselectaudio)">VideoDialogSelectAudioLayout</include>
 diff --git a/xml/DialogSettings.xml b/xml/DialogSettings.xml
-index 8ecaaa2..3241e9e 100644
+index 8ecaaa2..d086206 100644
 --- a/xml/DialogSettings.xml
 +++ b/xml/DialogSettings.xml
 @@ -8,7 +8,7 @@
@@ -73,20 +67,14 @@ index 8ecaaa2..3241e9e 100644
  				<orientation>vertical</orientation>
  				<width>300</width>
 -				<height>280</height>
-+				<height>460</height>
++				<height>370</height>
  				<itemgap>-10</itemgap>
  				<onleft>5</onleft>
  				<onright>5</onright>
-@@ -84,6 +84,18 @@
+@@ -84,6 +84,12 @@
  					<param name="id" value="30" />
  					<param name="label" value="" />
  				</include>
-+				<include content="DefaultDialogButton">
-+					<param name="id" value="70101" />
-+					<param name="label" value="3D delay $INFO[Window(Home).Property(service.shutter3d.allolive.delay)]" />
-+					<param name="onclick" value="RunScript(service.shutter3d.allolive,slider,delay)" />
-+					<param name="visible" value="Window.IsActive(osdvideosettings) + String.IsEqual(System.StereoscopicMode,8) + String.IsEqual(Window(Home).Property(service.shutter3d.allolive.active),true)" />
-+				</include>
 +				<include content="DefaultDialogButton">
 +					<param name="id" value="70102" />
 +					<param name="label" value="3D subtitle depth $INFO[Window(Home).Property(service.shutter3d.allolive.subtitledepth)]" />
@@ -111,12 +99,12 @@ index f4ee9e5..a27c93d 100644
  				<animation effect="slide" end="0,-20" time="150" condition="VideoPlayer.Content(LiveTV)">conditional</animation>
 diff --git a/xml/script-shutter3d-slider.xml b/xml/script-shutter3d-slider.xml
 new file mode 100644
-index 0000000..d03a3ec
+index 0000000..95b3ef8
 --- /dev/null
 +++ b/xml/script-shutter3d-slider.xml
 @@ -0,0 +1,106 @@
 +<?xml version="1.0" encoding="UTF-8"?>
-+<!-- The 3D add-on's slider (service.shutter3d.allolive: 3D delay, 3D depth, 3D subtitle
++<!-- The 3D add-on's slider (service.shutter3d.allolive: 3D depth, 3D subtitle
 +     depth), drawn as DialogSlider.xml, the popup of the audio offset, with its ids:
 +     10 heading, 11 slider, 12 value, 13 and 14 the mouse's arrows. -->
 +<window>

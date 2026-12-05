@@ -56,3 +56,25 @@ def test_what_is_told_about_the_open_lens():
     assert core.transmission_told("pi", 100) is None
     assert core.transmission_told("pi", 0) is None
     assert core.transmission_told("board", 40) is None
+
+
+def test_what_is_told_about_the_boost():
+    assert core.boost_told("pi", False) == "0"
+    assert core.boost_told("pi", True) is None
+    assert core.boost_told("board", False) is None and core.boost_told("", False) is None
+
+
+def test_kodis_boost_numbers_are_read_whole_or_not_at_all():
+    dv = "film dv\nopen 24.6\nopen_us 5117\ntransmission 40\ncalculated 10.18\nboost 1\nmultiplier 10.18\npeak 2485\n"
+    assert core.parse_boost_status(dv)["calculated"] == 10.18
+    for text in ("", "film dv\n", dv.replace("film dv", "film hdr"), dv.replace("24.6", "x"),
+                 dv.replace("film dv", "film sdr")):
+        assert core.parse_boost_status(text) is None, text
+    assert core.parse_boost_status(dv.replace("film dv", "film sdr") + "cap 1740\nused 10.18\n")
+
+
+def test_what_is_told_about_sdr_films():
+    assert core.sdr_told("pi", True) == "1"
+    assert core.sdr_told("pi", False) is None
+    assert core.sdr_told("board", True) is None
+    assert core.sdr_told("", True) is None

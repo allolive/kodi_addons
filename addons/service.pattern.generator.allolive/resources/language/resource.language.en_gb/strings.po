@@ -1,5 +1,5 @@
 # Kodi Media Center language file
-# Addon Name: Pattern Generator (allolive)
+# Addon Name: Pattern Generator
 # Addon id: service.pattern.generator.allolive
 msgid ""
 msgstr ""

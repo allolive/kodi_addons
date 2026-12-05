@@ -293,14 +293,13 @@ def test_the_depth_labels_and_range():
     assert core.depth_label(4) == "4 px closer"
     assert core.depth_label(-4) == "4 px further"
     assert core.clamp_depth(25) == 20 and core.clamp_depth(-25) == -20
-    assert core.delay_label(1300) == "1300 µs" and core.delay_label(-400) == "-400 µs"
 
 
 def test_the_slider_message():
     assert core.set_message("depth", -4) == "set_depth_-4"
     assert core.parse_set_message("set_depth_-4") == ("depth", -4)
     assert core.parse_set_message("set_subtitledepth_3") == ("subtitledepth", 3)
-    assert core.parse_set_message("set_delay_-21000") == ("delay", -21000)
+    assert core.parse_set_message("set_delay_-21000") is None
     assert core.parse_set_message("set_volume_3") is None
     assert core.parse_set_message("set_depth_x") is None
     assert core.parse_set_message("delay_25_900") is None

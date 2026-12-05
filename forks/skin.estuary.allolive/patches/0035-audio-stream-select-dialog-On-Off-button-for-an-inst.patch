@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: allolive <160342668+allolive@users.noreply.github.com>
 Date: Tue, 1 Dec 2026 22:32:24 -0500
-Subject: [PATCH] audio stream select dialog: On/Off button for an installed
- renderer add-on
+Subject: [PATCH 35/35] audio stream select dialog: On/Off button for an
+ installed renderer add-on
 
 The audio dialog the OSD's audio button opens is the audio stream picker
 (dialogselectaudio, window 12301, DialogSelect.xml's
@@ -21,10 +21,10 @@ Signed-off-by: allolive <160342668+allolive@users.noreply.github.com>
  1 file changed, 6 insertions(+)
 
 diff --git a/xml/Includes_DialogSelect.xml b/xml/Includes_DialogSelect.xml
-index 6300ef3..02f3bae 100644
+index 1e2ceec..d7be9a0 100644
 --- a/xml/Includes_DialogSelect.xml
 +++ b/xml/Includes_DialogSelect.xml
-@@ -611,6 +611,12 @@
+@@ -605,6 +605,12 @@
  					<param name="label" value="Settings" />
  					<param name="onclick" value="ActivateWindow(osdaudiosettings)" />
  				</include>
@@ -37,6 +37,3 @@ index 6300ef3..02f3bae 100644
  			</control>
  		</control>
  	</include>
--- 
-2.43.0
-

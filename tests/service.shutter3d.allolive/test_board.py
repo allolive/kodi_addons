@@ -32,16 +32,11 @@ def linked(*args):
     return link
 
 
-def test_the_test_and_back():
+def test_a_board_just_found_is_told_to_follow_the_box():
     link = linked()
     b = Sent()
-    link.test(120.0)
-    link._apply_test(b)
-    assert b.lines == ["P 1", "F 120000", "D 1500", "I 0", "M 1"]
-    link.test(0.0)
-    b.lines = []
-    link._apply_test(b)
-    assert b.lines == ["D 1500", "I 0", "M 2"]     # the emitter stays on a while
+    link._follow_box(b)
+    assert b.lines == ["D 1500", "I 0", "M 2"] and not link.mode_due
 
 
 def test_the_delay_reaches_the_board_at_once():
@@ -50,10 +45,6 @@ def test_the_delay_reaches_the_board_at_once():
     link.set_delay(2050)
     assert b.lines == ["D 2050", "I 0"]
     assert link.state()["delay_us"] == 2050
-    link.test(96.0)
-    b.lines = []
-    link._apply_test(b)                  # the test keeps it
-    assert b.lines == ["P 1", "F 96000", "D 2050", "I 0", "M 1"]
 
 
 def test_waits_for_a_port_to_come(monkeypatch):
@@ -66,14 +57,13 @@ def test_waits_for_a_port_to_come(monkeypatch):
     assert waits == [board.PORTS_S, board.PORTS_S]   # back as soon as the port list changed
 
 
-def test_3d_start_ends_the_test_and_calls_back():
+def test_3d_start_calls_back():
     calls = []
     link = linked(lambda: calls.append(1))
     b = Sent()
-    link.test_hz = 120.0
     link._enter_3d(b)
     assert b.lines == ["P 1", "D 1500", "I 0", "M 2", "O 0 0"] and calls == [1]
-    assert link.in_3d and link.test_hz == 0.0
+    assert link.in_3d
 
 
 def test_a_failing_callback_does_not_stop_the_glasses():
@@ -97,8 +87,6 @@ def test_state_and_summary():
     assert "1500 µs" in status.summary(state)[2]
     link.in_3d = True
     assert status.summary(link.state())[1] == "On: 3D film"
-    link.in_3d, link.test_hz = False, 96.0
-    assert status.summary(link.state())[1] == "On: glasses test at 96 Hz"
 
 
 def test_only_usb_cdc_ports_are_asked(monkeypatch):
@@ -132,7 +120,7 @@ def powered(monkeypatch):
 
 def test_the_emitter_is_off_while_nothing_plays(monkeypatch):
     link, b, clock = powered(monkeypatch)
-    link._follow_power(b)                # just connected, no film, no test
+    link._follow_power(b)                # just connected, no film
     assert b.lines == ["P 0"]
     link._follow_power(b)
     assert b.lines == ["P 0"]            # said once
@@ -165,21 +153,6 @@ def test_a_film_within_the_minute_keeps_it_on(monkeypatch):
     clock.t += board.POWER_OFF_S
     link._follow_power(b)                # in 3D: never off
     assert "P 0" not in b.lines
-
-
-def test_the_test_powers_it_too(monkeypatch):
-    link, b, clock = powered(monkeypatch)
-    link.test(120.0)
-    link._apply_test(b)
-    assert b.lines[0] == "P 1"
-    clock.t += board.POWER_OFF_S * 2
-    link._follow_power(b)
-    assert "P 0" not in b.lines          # still testing
-    link.test(0.0)
-    link._apply_test(b)
-    clock.t += board.POWER_OFF_S
-    link._follow_power(b)
-    assert b.lines[-1] == "P 0"
 
 
 def test_stopping_gives_the_board_its_default(monkeypatch):
@@ -231,3 +204,18 @@ def test_a_vesa_board_is_not_asked():
     b = Sent()
     link._follow_status(b)
     assert b.lines == []
+
+
+def test_what_the_emitter_says_of_itself():
+    pi = board.Board("/dev/ttyACM0", lambda m: None,
+                     "pi-bt3dsp 0.1.1 build abc1234 mode 2 delay_us 100 running 0 bt 1 address B8:27:EB:00:11:22")
+    assert pi.info == {"version": "0.1.1", "address": "B8:27:EB:00:11:22", "broadcast": True}
+    info = board.noted(pi.info, "G 00:11:22:33:44:55 1 0 80")
+    info = board.noted(info, "G 00:11:22:33:44:55 1 0 -1")
+    assert info["glasses"] == [["00:11:22:33:44:55", -1]]
+    for n in range(5):
+        info = board.noted(info, "G 00:00:00:00:00:0%d 1 0 50" % n)
+    assert len(info["glasses"]) == board.GLASSES_KEPT
+    assert board.noted({}, "promicro-vesa-stereo 0.2.0 mode 2") == {"version": "0.2.0"}
+    assert board.noted({}, "mode 2 delay_us 0") == {} and board.noted({}, "") == {}
+    assert "address" not in board.noted({}, "pi-bt3dsp 0.1.1 address 00:00:00:00:00:00")

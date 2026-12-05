@@ -26,21 +26,21 @@ FA_SYNC = "/sys/class/video/fa_sync"
 PROBE_S = 30.0                   # no board: ask the serial ports again this often
 PORTS_S = 2.0                    # no board: look for a port coming or going this often
 # The emitter's power, through the optional MOSFET on the board (its P command;
-# a board without one, or older firmware, ignores it): on for a 3D film or the
-# test, off this long after both have ended, so the next episode starts with
-# the glasses already synced.
+# a board without one, or older firmware, ignores it): on for a 3D film (the
+# test pattern is one), off this long after it has ended, so the next episode
+# starts with the glasses already synced.
 POWER_OFF_S = 60.0
 STATUS_EVERY_S = 10.0             # in 3D, the Pi's status into the log this often
 STATUS_READ_S = 0.5               # and read this long after asking
 
 # the board's M command
 MODE_OFF = 0
-MODE_FREE = 1
 MODE_SYNC = 2
 
 # the first word of the status line ("?"); older board firmware began "mode"
 PI_PREFIX = b"pi-bt3dsp "
 STATUS_PREFIXES = (PI_PREFIX, b"promicro-vesa-stereo ", b"mode ")
+GLASSES_KEPT = 3                 # of the glasses a Pi heard from, the latest
 
 
 def open_serial(path, nonblock=True, flush=True):
@@ -75,6 +75,27 @@ def pi_build(line):
     if not words or words[0] != PI_PREFIX.decode().strip():
         return None
     return words[3] if len(words) > 3 and words[2] == "build" else ""
+
+
+def noted(info, line):
+    """info with what a line from the emitter says of it, a new dict: a status line's
+    firmware version (and a Pi's Bluetooth address and broadcast), or a Pi's
+    "G <address> <associated> <asked> <battery %, -1 unknown>" from glasses."""
+    words = line.split()
+    if len(words) < 2:
+        return info
+    if words[0] in (PI_PREFIX.decode().strip(), "promicro-vesa-stereo"):
+        info = dict(info, version=words[1])
+        if words[0] == PI_PREFIX.decode().strip():
+            fields = dict(zip(words[2::2], words[3::2], strict=False))
+            if fields.get("address", "").strip("0:"):
+                info["address"] = fields["address"]
+            if "bt" in fields:
+                info["broadcast"] = fields["bt"] == "1"
+    elif words[0] == "G" and len(words) == 5 and words[4].lstrip("-").isdigit():
+        others = [g for g in info.get("glasses", []) if g[0] != words[1]]
+        info = dict(info, glasses=(others + [[words[1], int(words[4])]])[-GLASSES_KEPT:])
+    return info
 
 
 def probe(path, timeout=1.0):
@@ -124,6 +145,7 @@ class Board:
         self.lock = threading.Lock()
         self.build = pi_build(status or "")      # a Pi's build; None: a board
         self.kind = "board" if self.build is None else "pi"
+        self.info = noted({}, status or "")      # what it has said of itself (noted)
         self.pending = b""                       # what the board said, short of a whole line
 
     def open(self):
@@ -169,7 +191,10 @@ class Board:
                 self.log("board read: %s" % e)
                 return []
         *lines, self.pending = self.pending.split(b"\n")
-        return [line.decode("ascii", "replace").strip() for line in lines if line.strip()]
+        said = [line.decode("ascii", "replace").strip() for line in lines if line.strip()]
+        for line in said:
+            self.info = noted(self.info, line)
+        return said
 
     def configure(self, delay_us, mode=None):
         """The delay applies on the next edge; a mode change restarts the
@@ -180,9 +205,6 @@ class Board:
         if mode is not None:
             lines += "M %d\n" % mode
         self.send(lines)
-
-    def free_run(self, hz):
-        self.send("F %d\n" % int(round(hz * 1000)))
 
     def power(self, on):
         self.send("P %d\n" % (1 if on else 0))
@@ -207,8 +229,8 @@ class Board:
 
 class BoardLink(threading.Thread):
     """Runs for the life of the service: finds the board, forwards every vsync
-    fa_sync reports, and runs its free-running test. Each 3D session starts the
-    board in sync mode, so a test or a stale clock never carries over.
+    fa_sync reports. Each 3D session starts the board in sync mode, so a stale
+    clock never carries over.
 
     The eye switch delay comes with set_delay, the lens window with
     set_opening (opening: a callable giving open_after_us, asked
@@ -225,8 +247,7 @@ class BoardLink(threading.Thread):
         self.stopping = threading.Event()
         self.changed = threading.Event()
         self.board = None
-        self.test_hz = 0.0
-        self.applied_test = 0.0          # what the board was last told
+        self.mode_due = False            # a board just found: its mode not told yet
         self.in_3d = False
         self.delay_us = 0
         self.on_3d = on_3d
@@ -255,10 +276,6 @@ class BoardLink(threading.Thread):
         if board and board.is_open():
             board.opening(self.opening())
 
-    def test(self, hz):
-        self.test_hz = hz
-        self.changed.set()
-
     def stop(self):
         self.stopping.set()
         self.changed.set()
@@ -267,11 +284,11 @@ class BoardLink(threading.Thread):
     def state(self):
         board = self.board
         if board is None or not board.is_open():
-            path = kind = build = ""
+            path, kind, build, info = "", "", "", {}
         else:
-            path, kind, build = board.path, board.kind, board.build or ""
-        return {"board": path, "kind": kind, "build": build,
-                "in_3d": self.in_3d, "test_hz": self.test_hz,
+            path, kind, build, info = board.path, board.kind, board.build or "", board.info
+        return {"board": path, "kind": kind, "build": build, "info": info,
+                "in_3d": self.in_3d,
                 "delay_us": self.delay_us}
 
     # -- the loop
@@ -298,16 +315,16 @@ class BoardLink(threading.Thread):
             self.power_off_at = self.clock() + POWER_OFF_S
 
     def _follow_power(self, board):
-        """Off once neither a film nor the test has run for POWER_OFF_S."""
-        if self.in_3d or self.test_hz:
+        """Off once no film has run for POWER_OFF_S."""
+        if self.in_3d:
             return
         if self.power_off_at is not None and self.clock() >= self.power_off_at:
             self._power(board, False)
             self.power_off_at = None
 
     def _wait_for_ports(self):
-        """No board: until a serial port comes or goes, a setting or the test
-        changes, or PROBE_S passes."""
+        """No board: until a serial port comes or goes, the link is stopped, or
+        PROBE_S passes."""
         seen = ports()
         for _ in range(int(PROBE_S / PORTS_S)):
             if self.changed.wait(PORTS_S) or ports() != seen:
@@ -333,34 +350,24 @@ class BoardLink(threading.Thread):
             return False
         self.board = board
         board.opening(self.opening())
-        self.applied_test = -1.0         # tell the board its mode afresh
-        self.power = None                # and its power: off, unless 3D or the test wants it
+        self.mode_due = True             # tell the board its mode afresh
+        self.power = None                # and its power: off, unless 3D wants it
         self.power_off_at = self.clock()
         return True
 
-    def _apply_test(self, board):
-        """Free-run at the test rate, or back to following the box."""
-        if self.test_hz:
-            self._power_on(board)
-        else:
-            self._power_off_later()
+    def _follow_box(self, board):
+        """Outside 3D, a board just found is told to follow the box."""
+        self._power_off_later()
         with self.configuring:
-            if self.test_hz:
-                board.free_run(self.test_hz)
-                board.configure(self.delay_us, MODE_FREE)
-            else:
-                board.configure(self.delay_us, MODE_SYNC)
-        self.applied_test = self.test_hz
+            board.configure(self.delay_us, MODE_SYNC)
+        self.mode_due = False
 
     def _enter_3d(self, board):
-        if self.test_hz:
-            self.log("board test off: a 3D film started")
-            self.test_hz = 0.0
         self._power_on(board)
         with self.configuring:
             board.configure(self.delay_us, MODE_SYNC)
         board.opening(self.opening())    # 3D has just set its HDMI mode
-        self.applied_test = 0.0
+        self.mode_due = False
         self.in_3d = True
         try:
             self.on_3d()
@@ -421,8 +428,8 @@ class BoardLink(threading.Thread):
                         self.board = None
                         board.close()
                         continue
-                    if self.applied_test != self.test_hz:
-                        self._apply_test(board)
+                    if self.mode_due:
+                        self._follow_box(board)
                     self._follow_power(board)
                     self._log_replies(board)
                     continue

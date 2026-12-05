@@ -1,29 +1,28 @@
 """What the screen says about the emitter. No Kodi imports."""
 
 GREEN, GREY = "FF3FD37A", "grey"
+# the state's word, first in the header's status and in the first section's card
+STANDBY, ON = "Standby", "On"
 
-GLASSES = ("[B]Bluetooth glasses (the Pi):[/B] to pair a new pair, play a 3D film or "
-           "[B]Test glasses[/B] and hold the glasses' button close to the Pi until the lenses "
-           "shutter. Paired glasses come back on by themselves at the next 3D film and go to "
-           "sleep shortly after it ends.\n"
-           "[B]VESA emitter (the board):[/B] pair the glasses with the emitter as its manual says.\n\n"
-           "[B]Tune with test pattern[/B] plays a 3D pattern at the film rate you pick: a white bar "
-           "goes back and forth across the screen, the two eyes' bars going opposite ways. Close "
-           "one eye: a faint copy of the other eye's bar or label is crosstalk. Over the pattern are "
-           "the lens settings and the [B]3D glasses delay[/B] for its rate, as in Settings, "
-           "applied as you change them (Left/Right): set the delay where the copy is as faint at "
-           "the top of the screen as at the bottom.\n\n"
-           "The delay is kept for each film rate. During a film it is also in the video stream "
-           "dialog, next to [B]Swap eyes[/B] for depth that looks inside out.")
+# the screen's help texts
+PAIRING = ("[B]Bluetooth glasses (with the Pi)[/B]\nTo pair new glasses, start a 3D film or the glasses "
+           "test, then hold the button on the glasses near the Pi until the lenses flicker. Paired glasses "
+           "wake up with the next 3D film and sleep shortly after it ends.\n"
+           "[B]VESA emitter[/B]\nPair the glasses as the emitter's manual describes.")
+TEST = ("Plays a 3D test pattern at the frame rate you choose. Close one eye: a faint copy of the other "
+        "eye's bar is ghosting. Adjust the delay and lens timing with Left and Right until it disappears. "
+        "Press Back to end the test.")
+DELAYS = ("Shifts the moment the glasses switch eyes. Each frame rate has its own value. Changes apply "
+          "immediately, even during playback.")
 
 
 def summary(state):
     """(colour, title, detail) for the board link's state() dict."""
     path = state.get("board")
     if not path:
-        return GREY, "No emitter found", ("Plug the Raspberry Pi Zero W into the box by its inner "
-                                          "USB port: the add-on starts it within seconds. A VESA "
-                                          "board is found within 30 s.")
+        return GREY, "No emitter found", ("Connect the Raspberry Pi Zero W to the box's inner USB port; "
+                                          "the add-on starts it within seconds. A VESA board is "
+                                          "detected within 30 s.")
     if state.get("kind") == "pi":
         where = "Pi %s, firmware %s, 3D glasses delay %d µs." % (
             path, state.get("build") or "unknown", state.get("delay_us", 0))
@@ -34,8 +33,5 @@ def summary(state):
         where += " By frame rate: %s." % ", ".join(
             "%s fps %d µs" % (rate, delays[rate]) for rate in sorted(delays, key=float))
     if state.get("in_3d"):
-        return GREEN, "On: 3D film", "The emitter follows the box. " + where
-    if state.get("test_hz"):
-        return GREEN, "On: glasses test at %g Hz" % state["test_hz"], (
-            "The emitter alternates the glasses without a film. " + where)
-    return GREY, "Standby", "Drives the emitter when a 3D film plays. " + where
+        return GREEN, ON + ": 3D film", "The emitter is in sync with the film. " + where
+    return GREY, STANDBY, "Ready for the next 3D film. " + where

@@ -22,6 +22,8 @@ GUISETTINGS_COPIES = ("special://profile/guisettings.xml.fs3d-bak",
 # the films' depths Kodi kept, read once (films.py); the add-on's own file
 KODI_FILMS = ("special://profile/films.json", "special://profile/stereodepth.json")
 FILMS_FILE = "special://profile/addon_data/%s/films.json" % ADDON_ID
+# the numbers of the last boost Kodi worked out, kept over a restart
+BOOST_KEPT_FILE = "special://profile/addon_data/%s/boost_status.txt" % ADDON_ID
 # Kodi adds this to the subtitles' 3D depth, after its choice of the disc's or the
 # configured one; never shown in Kodi's settings
 SUBTITLE_DEPTH_SETTING = "subtitles.stereoscopicdepthoffset"
@@ -31,8 +33,8 @@ FA_DEPTH = "/sys/module/aml_media/parameters/fa_depth"
 FS3D_CONTROL_SETTING = "coreelec.amlogic.framesequential3d"
 STATE_PROPERTY = ADDON_ID + ".state"     # the board link's state(), as JSON, on the Home window
 KIND_PROPERTY = ADDON_ID + ".kind"       # the emitter connected: "pi", "board" or "" (settings.xml)
-# for the skin's buttons: the labels of the three values, and "true" while 3D plays
-DELAY_PROPERTY = ADDON_ID + ".delay"
+NOBOOST_PROPERTY = ADDON_ID + ".noboost"  # "true" on a system without the boost switch (settings.xml)
+# for the skin's buttons: the labels of the two depths, and "true" while 3D plays
 DEPTH_PROPERTY = ADDON_ID + ".depth"
 SUBTITLE_DEPTH_PROPERTY = ADDON_ID + ".subtitledepth"
 ACTIVE_PROPERTY = ADDON_ID + ".active"
@@ -40,7 +42,7 @@ HOME = 10000
 
 
 def tell_service(method):
-    """test_<mHz>, test_off, delay_<rate>_<us>, set_<what>_<value>, lens (the service's
+    """delay_<rate>_<us>, set_<what>_<value>, lens (the service's
     onNotification)."""
     xbmc.executebuiltin("NotifyAll(%s,%s)" % (ADDON_ID, method))
 

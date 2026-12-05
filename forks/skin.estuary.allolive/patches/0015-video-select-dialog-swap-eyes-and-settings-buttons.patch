@@ -1,38 +1,28 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: allolive <160342668+allolive@users.noreply.github.com>
 Date: Fri, 9 Oct 2026 10:27:27 -0400
-Subject: [PATCH 15/32] video select dialog: 3D delay, swap eyes and settings
- buttons
+Subject: [PATCH 15/35] video select dialog: swap eyes and settings buttons
 
 The video stream select dialog gets side buttons like the audio and
-subtitle ones: the 3D glasses delay (while 3D plays frame-sequentially:
-Hardware based, with service.shutter3d.allolive's .active property; it
-shows the add-on's .delay and opens its slider), the eye swap (in any 3D
-mode, Kodi's stereoinvert action, saved with the film) and the OSD video
-settings. Needs a Kodi with the stereoinvert action and
-Player.StereoInvert, and the 3D add-on for the delay.
+subtitle ones: the eye swap (in any 3D mode, Kodi's stereoinvert action,
+saved with the film) and the OSD video settings. Needs a Kodi with the
+stereoinvert action and Player.StereoInvert.
 Touches Includes_DialogSelect.xml, Variables.xml.
 ---
- xml/Includes_DialogSelect.xml | 17 +++++++++++++++--
+ xml/Includes_DialogSelect.xml | 11 +++++++++--
  xml/Variables.xml             |  4 ++++
- 2 files changed, 19 insertions(+), 2 deletions(-)
+ 2 files changed, 13 insertions(+), 2 deletions(-)
 
 diff --git a/xml/Includes_DialogSelect.xml b/xml/Includes_DialogSelect.xml
-index ddb7187..38e7e12 100644
+index ddb7187..b4c1b71 100644
 --- a/xml/Includes_DialogSelect.xml
 +++ b/xml/Includes_DialogSelect.xml
-@@ -397,8 +397,21 @@
+@@ -397,8 +397,15 @@
  					<param name="label" value="" />
  				</include>
  				<include content="DefaultDialogButton">
 -					<param name="id" value="7" />
 -					<param name="label" value="$LOCALIZE[222]" />
-+					<param name="id" value="70095" />
-+					<param name="label" value="3D delay $INFO[Window(Home).Property(service.shutter3d.allolive.delay)]" />
-+					<param name="onclick" value="RunScript(service.shutter3d.allolive,slider,delay)" />
-+					<param name="visible" value="String.IsEqual(System.StereoscopicMode,8) + String.IsEqual(Window(Home).Property(service.shutter3d.allolive.active),true)" />
-+				</include>
-+				<include content="DefaultDialogButton">
 +					<param name="id" value="70096" />
 +					<param name="label" value="Swap eyes $VAR[StereoInvertDisplayVar]" />
 +					<param name="onclick" value="Action(stereoinvert)" />

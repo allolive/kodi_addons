@@ -1,4 +1,4 @@
-# Active 3D for VRR displays (allolive)
+# Active 3D for VRR displays
 
 The glasses half of frame-sequential 3D, locked to the box's vsync while Kodi
 shows the eyes alternately on a 2D display with game VRR:
@@ -30,7 +30,8 @@ shows the eyes alternately on a 2D display with game VRR:
   to install on the Pi.
 - For Dolby Vision brightened for the glasses (below): a build that also has
   `32-coreelec-3d_glasses_brightness`, and a TV that states its Dolby Vision
-  peak.
+  peak. For SDR 3D sent as HDR: a newer one, with the drivers' `fs3d_sdr_hdr`
+  conversion; on an older build that switch does nothing.
 - Or for a VESA emitter: a Pro Micro 5V (or Leonardo, Micro) with its
   firmware, and an emitter with a VESA stereo input. The firmware's
   [guide](https://github.com/allolive/promicro-vesa-stereo-firmware/blob/main/docs/GUIDE.md)
@@ -58,7 +59,7 @@ in hardware.
 
 Pairing:
 
-- **Bluetooth glasses:** while a 3D film plays, hold the glasses' button close
+- **Bluetooth glasses:** while a 3D film plays (or during *Test glasses*), hold the glasses' button close
   to the Pi until the lenses shutter (Hi-Shock RF Pro: up to 20 s). Paired
   glasses come back on by themselves at the next 3D film, and go to sleep
   about ten seconds after it ends.
@@ -72,12 +73,13 @@ LG 2025 OLED's 1080p 165 Hz mode 5.6 ms. VRR then lengthens the gap after it
 to the film rate (10.4 ms a frame at 95.9 Hz). While the new picture is being drawn
 the screen shows parts of both eyes; only in the gap does it show one.
 
-*Settings → Close the lenses while the screen redraws*:
+*Crosstalk → Lens timing → Close the lenses while
+the screen redraws*:
 
 - **On** (the default): both lenses stay closed for the redraw time at the
   start of each eye's frame, then the eye's lens opens until the next frame.
-  No crosstalk, but darker than the whole frame (Dolby Vision films are made
-  up for this, below) (about 2.4 ms open in
+  No crosstalk, but darker than the whole frame (Dolby Vision films, and SDR
+  films sent as HDR, are made up for this, below) (about 2.4 ms open in
   10.4 ms at 95.9 Hz on a 120 Hz base, 4.7 ms on a 165 Hz one). The redraw
   time is the time the box takes to send a picture, from the base mode the
   driver's 3D runs on (its `fs3d_state`), rounded up to 100 µs (8000 µs at
@@ -93,11 +95,11 @@ the screen shows parts of both eyes; only in the gap does it show one.
 To move the window earlier or later, use the 3D glasses delay (below): it
 moves every eye switch, the window with it.
 
-## Dolby Vision brightness and lens tint (Bluetooth glasses)
+## Brightness and lens tint (Bluetooth glasses)
 
 Each eye sees the picture for part of the time only. While a Dolby Vision film
 plays in this 3D, the yacer build brightens it by exactly that, up to the TV's
-own Dolby Vision peak. There is nothing to set. The add-on tells Kodi how long
+own Dolby Vision peak, unless you switch it off (below). The add-on tells Kodi how long
 into each eye's frame the lens opens (`/run/shutter3d/lens`, in µs). At 23.976
 fps that is about 4.4 times on a 165 Hz base (5700 µs), 8.6 times on a 120 Hz
 one (8000 µs), and twice with *Close the lenses while the screen redraws* off.
@@ -108,51 +110,96 @@ authored.
 An open lens is not clear glass either: *Lens transmission* (40 % by default,
 a usual figure for LCD shutter glasses) brightens for what it holds back too,
 so at 23.976 fps on a 165 Hz base about 11 times, as far as the TV's peak and
-its limit on large bright areas allow. 100 % leaves it out.
+its limit on large bright areas allow: Dolby Vision up to the peak, SDR sent as
+HDR up to 70 % of it. 100 % leaves it out.
 
-*Settings → Dolby Vision lens tint* makes up for the colour of the lenses, as a
-red, green and blue balance (`/run/shutter3d/tint`) that goes into the picture
-with the brightness, so only where the film is brightened. Only the difference
-between the three counts, and white keeps its brightness; 100 / 100 / 100 is no
-tint. The defaults, 100 / 91 / 105, are for XPAND Vision X105-RF-X1 glasses,
-from the difference between a calibration made through a lens and one made
-without on an LG OLED. Set your own for other glasses or TVs. A change takes
-effect when the settings are saved.
+*Boost brightness* (on by default) switches the brightening:
+
+    open  = share of the time an eye's lens is open
+    boost = 1 / open / lens transmission
+
+For more brightness lower *Lens transmission* (20 to 100 %). Dolby Vision goes
+up to the TV's peak, with the highlights rolled off; SDR sent as HDR keeps its
+white at 100 nits x boost and no colour channel above 70 % of the peak; HDR10
+and HLG are not brightened. With the boost off Dolby Vision keeps the lens tint
+and SDR plays as SDR. A change reaches a playing film within a moment. The
+add-on says the switch in `/run/shutter3d/boost`; *Picture → How the boost is
+calculated* shows the formula and the numbers Kodi worked out for the last 3D
+film (`/run/shutter3d/boost_status`, kept over a restart). On a system without
+the switch these rows say they need a newer one.
+
+*Lens tint* makes up for the colour of the lenses, as a red, green and blue
+balance (`/run/shutter3d/tint`) that goes into the picture with the
+brightness, so only where the film is brightened: raise the colour the lenses
+take away. Only the difference between the three counts, and white keeps its
+brightness; 100 / 100 / 100 is no tint. The defaults, 100 / 91 / 105, are for
+XPAND Vision X105-RF-X1 glasses, from the difference between a calibration made
+through a lens and one made without on an LG OLED. Set your own for other
+glasses or TVs.
+
+*Play SDR 3D as HDR, brightened* (on by default) sends an SDR 3D film, 3D
+Blu-ray included, out as HDR while it plays, whether or not Dolby Vision is
+enabled (`/run/shutter3d/sdr_hdr`): white at 100 nits times what the glasses
+take, with the same lens tint, up to 70 % of the TV's peak. The TV shows it in
+its HDR (game) picture mode, so that mode wants calibrating; the box decodes the
+SDR with gamma 2.4 (BT.1886). Menus and subtitles are not brightened. Dolby
+Vision films are brightened as above; HDR10 and HLG films are not brightened
+yet. A film one of CoreELEC's SDR conversion settings already converts is left
+to it. The switch covers any SDR video shown in this 3D, the add-on's own test
+patterns included, so tune with it as you watch. It needs a TV that states its
+Dolby Vision peak. A change takes effect at the next film.
 
 A VESA emitter sets the lens timing itself and does not say what it is, so with
 one there is no brightening and no tint.
 
 ## The screen
 
-*Programs → Active 3D for VRR displays* stays open and updates every second:
+*Programs → Active 3D for VRR displays* stays open and updates every second.
+It is drawn and used as Virtual Sound's screen is. Its sections are down the
+left, and the focused row's help is on the right:
 
-- **USB board:** not found, standby, on for a 3D film, or on for the glasses
-  test, with the board's port and the delay in use. The board is the USB
-  serial port (ttyACM) that answers as the firmware; other serial devices are
-  never written to. A board unplugged or plugged in is noticed within a few
-  seconds.
-- **Test glasses / Stop glasses test:** alternates the glasses without a
-  film, at the rate a film of 23.976, 24, 25, 29.97 or 30 fps plays at
-  (asked each time). A 3D film takes over from it.
-- **Tune with test pattern:** plays the add-on's 3D pattern in 3D at the
-  film rate you pick, with the lens settings and the delay over it (below).
+- **3D:** a status card, which says what the header says (standby, following a
+  film, or no emitter) and whose OK is *Test glasses* (below), the setup
+  (*Glasses* and *Picture*, each opening its section) and the emitter as it
+  reports itself: connected or not, its port, firmware and, for a Pi, its
+  Bluetooth address, whether it broadcasts during a film, and the glasses that
+  have sent it a report, with their battery.
+- **Glasses:** *Test glasses*, pairing help and the emitter.
+- **Crosstalk:** two pages, *3D glasses delay* (one for each film rate) and
+  *Lens timing* (closing the lenses while the screen redraws, the redraw time
+  and its adjustment, an estimate of the lens open time), and *Test glasses*.
+- **Picture:** *Boost brightness*, *Play SDR 3D as HDR*, lens
+  transmission, lens tint and *How the boost is calculated*. Not listed with a
+  VESA emitter.
+- **Settings and maintenance:** the pause at the start of 3D, the add-on's
+  version and the Pi's firmware.
+
+Greyed rows only say something: they can be focused to read why, and nothing
+changes them. OK on a value turns edit mode on: Left and Right change it, applied at once. The
+mode stays on over Up and Down, so the next value row can be changed too (a
+read-only row cannot, and leaves it on); OK or Back turns it off. Menu lists an On/Off row's choices,
+resets a number that is away from its default, types a delay, and on the first
+section shows the help. Back goes to the sections, and from there closes the
+screen. With a VESA emitter the rows it sets itself are hidden. The screen
+closes if the add-on is updated while it is open. The same settings are also
+in Kodi's own add-on settings.
 
 ## Tuning the delay
 
-*Settings → 3D glasses delay…* lists the film rates with their delays: pick
-one and type the new value in microseconds (negative moves the switch
-earlier). A 3D film playing at that rate takes it at once. It works the same
-with the Pi and with a VESA board.
+*Crosstalk → 3D glasses delay* has a row for each film rate (23.976, 24, 25, 29.97, 30, 50, 59.94
+and 60): OK, then Left and Right move its delay by 100 µs (negative moves the
+switch earlier), or Menu types a value. A 3D film playing at that rate takes it
+at once. It works the same with the Pi and with a VESA board.
 
-The eye switch delay is the add-on's **3D glasses delay**. While 3D plays, the
-allolive skin's video stream dialog has a *3D delay* button showing it, which
-opens a slider like the audio offset's; the player's video settings have the
-same button. It is a setting for the TV and the glasses, not for a film. Each
-step reaches the board at once, and is kept for the film rate playing. Out
-of 3D the slider moves the delay in use, where a rate not tuned yet starts.
-The first time it runs, the add-on takes the delay Kodi kept when Kodi had
-this setting (`videoscreen.fs3ddelay` in `guisettings.xml`) as the delay in
-use; delays it already keeps for a rate stay.
+The eye switch delay is the add-on's **3D glasses delay**, one for each film
+rate and no other: the screen's drawing time is a different share of the frame
+at each rate, so the best delay can differ. It is set on *Crosstalk* and over
+the test pattern; there is no control for it in the video's dialogs. A film at
+a rate without a row uses the nearest one's.
+
+Up to 0.1.30 there was also one delay beside the rates'. On first start every
+rate without its own takes it (before that, the delay Kodi kept as
+`videoscreen.fs3ddelay` in `guisettings.xml`, else 0), so nothing changes.
 
 It goes from -21000 to 21000 µs in steps of 100 µs, just over an eye pair
 (two frames) each way at 95.9 Hz (a frame lasts 10427 µs). A whole frame
@@ -161,17 +208,21 @@ delay, so eyes that start swapped are mid-range, not at the end: keep moving
 it the way the picture improves. The emitter gets it taken back to within a
 frame.
 
-**Tune with test pattern** asks for a film rate (23.976, 24, 25, 29.97 or
-30 fps) and plays that pattern, side by side, which the box runs at four times
+**Test glasses**, on the screen's first section and on *Glasses* and
+*Crosstalk*, checks and tunes in one go
+(Bluetooth glasses and VESA alike). It needs *3D on a VRR display* and
+Hardware based as the preferred 3D mode, as above. The glasses shutter with the
+pattern, so new ones can be paired then. It asks for a film rate (23.976, 24, 25, 29.97 or
+30 fps) and plays that pattern, full side by side, which the box runs at four times
 the rate (95.9, 96, 100, 119.9 or 120 Hz) like a film. A white bar sweeps right in the left eye and
 left in the right eye, and each eye carries its name and the rate. Close one
 eye: a faint copy of the other eye's bar or name is crosstalk, and where it
 shows (top or bottom of the screen) says which way to move the delay. Over
 the pattern, mid-screen so the top and the bottom stay in sight, are the
 settings' *Lens opening* group and the 3D glasses delay for the pattern's
-rate, as in Settings and with the same help: Left/Right change the focused
-one, Select toggles, and each change reaches the emitter at once. Back or Stop
-ends the pattern. `resources/media/crosstalk.sh` remakes the patterns with
+rate, with the same help: Left/Right change the focused one at once, OK
+toggles, and each change reaches the emitter at once. Back or Stop
+ends the pattern and brings the screen back. `resources/media/crosstalk.sh` remakes the patterns with
 ffmpeg.
 
 The box sends each picture at the base mode's speed, in about 8 ms at 120 Hz
@@ -184,12 +235,6 @@ that can shorten the opening can remove it (the Monster Vision BC100 emitter
 does, with its joystick): shorten the opening to fit the gap, then move the
 delay until the copy is gone. A shorter gap at a higher rate may need a shorter
 opening.
-
-The delay is remembered for each film rate: the screen's drawing time is a
-different share of the frame at each rate, so the best delay can differ. A 3D
-film starts with its rate's delay, and moving the slider during it changes only
-that rate's. A rate not tuned yet starts from the delay in use. The screen
-lists the remembered delays.
 
 The light rig in the firmware repository (`tools/lightrig`) measures the
 display's drawing time and the lenses against the picture, for setting the

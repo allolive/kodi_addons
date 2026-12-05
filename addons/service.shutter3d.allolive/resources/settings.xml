@@ -1,21 +1,23 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <settings version="1">
   <section id="service.shutter3d.allolive">
-    <category id="general" label="30000">
-      <group id="1" label="30010">
+    <category id="glasses" label="30010">
+      <group id="1">
         <setting id="start_pause" type="number" label="30015" help="30016">
           <level>0</level>
           <default>0</default>
           <constraints><minimum>0</minimum><step>0.1</step><maximum>10</maximum></constraints>
           <control type="slider" format="number"><popup>false</popup></control>
         </setting>
-      </group>
-      <group id="2" label="30020">
         <setting id="glasses_delay" type="action" label="30030" help="30031">
           <level>0</level>
           <data>RunScript(service.shutter3d.allolive,delay)</data>
           <control type="button" format="action"><close>true</close></control>
         </setting>
+      </group>
+    </category>
+    <category id="timing" label="30020">
+      <group id="2">
         <setting id="lens_board_info" type="action" label="30029" help="30022">
           <level>0</level>
           <dependencies>
@@ -81,7 +83,38 @@
           <control type="edit" format="integer"/>
         </setting>
       </group>
-      <group id="3" label="30050">
+    </category>
+    <category id="brightness" label="30057">
+      <group id="3">
+        <setting id="boost_enabled" type="boolean" label="30073" help="30074">
+          <level>0</level>
+          <default>true</default>
+          <dependencies>
+            <dependency type="enable">
+              <and>
+                <condition on="property" name="InfoBool">!String.IsEqual(Window(Home).Property(service.shutter3d.allolive.kind),board)</condition>
+                <condition on="property" name="InfoBool">String.IsEmpty(Window(Home).Property(service.shutter3d.allolive.noboost))</condition>
+              </and>
+            </dependency>
+          </dependencies>
+          <control type="toggle"/>
+        </setting>
+        <setting id="sdr_as_hdr" type="boolean" label="30058" help="30059">
+          <level>0</level>
+          <default>true</default>
+          <dependencies>
+            <dependency type="enable">
+              <and>
+                <condition on="property" name="InfoBool">!String.IsEqual(Window(Home).Property(service.shutter3d.allolive.kind),board)</condition>
+                <or>
+                  <condition setting="boost_enabled">true</condition>
+                  <condition on="property" name="InfoBool">!String.IsEmpty(Window(Home).Property(service.shutter3d.allolive.noboost))</condition>
+                </or>
+              </and>
+            </dependency>
+          </dependencies>
+          <control type="toggle"/>
+        </setting>
         <setting id="lens_transmission" type="integer" label="30055" help="30056">
           <level>0</level>
           <default>40</default>
@@ -91,6 +124,10 @@
           </dependencies>
           <control type="slider" format="integer"><popup>false</popup></control>
         </setting>
+      </group>
+    </category>
+    <category id="tint" label="30050">
+      <group id="4">
         <setting id="lens_red" type="integer" label="30051" help="30054">
           <level>0</level>
           <default>100</default>
